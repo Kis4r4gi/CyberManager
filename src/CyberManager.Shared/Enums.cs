@@ -216,6 +216,30 @@ public enum HotspotSessionStatus
     Cancelled = 3
 }
 
+/// <summary>
+/// Cómo controla la zona el acceso a la red. <c>SessionOnly</c> no bloquea tráfico:
+/// el portal solo controla el tiempo en la base. <c>MikroTikRouterOs</c> crea y
+/// revoca usuarios en el hotspot del router por su API REST.
+/// </summary>
+public enum HotspotProviderKind
+{
+    SessionOnly = 0,
+    MikroTikRouterOs = 1
+}
+
+/// <summary>Motivo por el que terminó una sesión Wi-Fi.</summary>
+public enum HotspotEndReason
+{
+    None = 0,
+    UserLogout = 1,
+    Expired = 2,
+    AdminEnded = 3,
+    ZoneDisabled = 4,
+    ProviderError = 5,
+    ProviderSessionClosed = 6,
+    DeviceLimit = 7
+}
+
 /// <summary>Estado de un trabajo de impresión enviado a aprobación.</summary>
 public enum PrintJobStatus
 {
@@ -260,4 +284,38 @@ public enum StationEventType
     Unlocked = 7,
     Offline = 8,
     Online = 9
+}
+
+/// <summary>Estado de un cobro pendiente de Pago Móvil.</summary>
+public enum PagoMovilChargeStatus
+{
+    /// <summary>Esperando el crédito en la cuenta del negocio.</summary>
+    Pending = 0,
+    /// <summary>El crédito llegó y se aplicó al cobro.</summary>
+    Verified = 1,
+    /// <summary>Un cajero descartó el cobro.</summary>
+    Rejected = 2,
+    /// <summary>Venció el plazo sin recibir el pago.</summary>
+    Expired = 3
+}
+
+/// <summary>Origen del dato: captura manual, mensaje de texto o correo.</summary>
+public enum PagoMovilSource
+{
+    Manual = 0,
+    Sms = 1,
+    Email = 2,
+    /// <summary>Carga masiva o integración externa.</summary>
+    Import = 3
+}
+
+/// <summary>Estado de un crédito de Pago Móvil recibido por aviso.</summary>
+public enum PagoMovilPaymentStatus
+{
+    /// <summary>Llegó pero no coincide con ningún cobro pendiente.</summary>
+    Unmatched = 0,
+    /// <summary>Se aplicó a un cobro pendiente.</summary>
+    Matched = 1,
+    /// <summary>Se descartó (mensaje ajeno o pago duplicado).</summary>
+    Ignored = 2
 }

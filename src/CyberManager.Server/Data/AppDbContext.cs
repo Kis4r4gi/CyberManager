@@ -49,9 +49,15 @@ public class AppDbContext : DbContext
     public DbSet<PinCard> PinCards => Set<PinCard>();
     public DbSet<StoreOrder> StoreOrders => Set<StoreOrder>();
     public DbSet<HotspotProfile> HotspotProfiles => Set<HotspotProfile>();
+    public DbSet<HotspotZone> HotspotZones => Set<HotspotZone>();
     public DbSet<HotspotVoucher> HotspotVouchers => Set<HotspotVoucher>();
     public DbSet<HotspotSession> HotspotSessions => Set<HotspotSession>();
+    public DbSet<HotspotFreeTrial> HotspotFreeTrials => Set<HotspotFreeTrial>();
     public DbSet<PrintJob> PrintJobs => Set<PrintJob>();
+
+    // Verificación de Pago Móvil contra avisos de crédito (SMS/correo).
+    public DbSet<PagoMovilCharge> PagoMovilCharges => Set<PagoMovilCharge>();
+    public DbSet<PagoMovilPayment> PagoMovilPayments => Set<PagoMovilPayment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -127,9 +133,28 @@ public class AppDbContext : DbContext
         b.Entity<StoreOrder>().HasIndex(x => x.Number).IsUnique();
         b.Entity<StoreOrder>().HasIndex(x => x.Status);
         b.Entity<HotspotProfile>().HasIndex(x => x.Name);
+        b.Entity<HotspotZone>().HasIndex(x => x.Name);
+        b.Entity<HotspotZone>().HasIndex(x => x.Active);
         b.Entity<HotspotVoucher>().HasIndex(x => x.ProfileId);
+        b.Entity<HotspotVoucher>().HasIndex(x => x.ZoneId);
         b.Entity<HotspotSession>().HasIndex(x => x.VoucherId);
         b.Entity<HotspotSession>().HasIndex(x => x.Status);
+        b.Entity<HotspotSession>().HasIndex(x => x.ZoneId);
+        b.Entity<HotspotSession>().HasIndex(x => x.DeviceKey);
+        b.Entity<HotspotFreeTrial>().HasIndex(x => new { x.ZoneId, x.DeviceKey }).IsUnique();
         b.Entity<PrintJob>().HasIndex(x => x.Status);
+
+        b.Entity<PagoMovilCharge>().HasIndex(x => x.Number).IsUnique();
+        b.Entity<PagoMovilCharge>().HasIndex(x => x.Reference);
+        b.Entity<PagoMovilCharge>().HasIndex(x => x.Status);
+        b.Entity<PagoMovilCharge>().HasIndex(x => x.CreatedUtc);
+        b.Entity<PagoMovilPayment>().HasIndex(x => x.Reference).IsUnique();
+        b.Entity<PagoMovilPayment>().HasIndex(x => x.Status);
+        b.Entity<PagoMovilPayment>().HasIndex(x => x.ChargeId);
+        b.Entity<PagoMovilPayment>()
+            .HasOne(p => p.Charge)
+            .WithMany()
+            .HasForeignKey(p => p.ChargeId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

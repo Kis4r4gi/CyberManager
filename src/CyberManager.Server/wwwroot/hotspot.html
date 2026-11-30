@@ -3,50 +3,107 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CyberManager · Hotspot</title>
+  <title>CyberManager · Zona WiFi</title>
   <link rel="stylesheet" href="/portal.css" />
 </head>
 <body>
   <main class="shell">
     <div class="topbar">
-      <div>
-        <h1>Hotspot Wi-Fi</h1>
-        <div class="small">Portal cautivo: canjee un voucher para iniciar su sesión.</div>
+      <div class="portal-head">
+        <div class="brand">CYBERMANAGER · WI-FI</div>
+        <h1 id="portalTitle">Zona WiFi</h1>
+        <div class="small" id="portalMessage">Cargando la configuración del portal...</div>
       </div>
       <nav>
-        <a href="/">Portales</a>
-        <a href="/store">Tienda</a>
+        <div class="field zone-picker" id="zonePickerWrap">
+          <label for="zonePicker">Zona WiFi</label>
+          <select id="zonePicker"></select>
+        </div>
       </nav>
     </div>
 
     <div id="notice" class="notice"></div>
 
-    <div class="grid2">
+    <section class="card hidden" id="disabledCard">
+      <h2>WiFi no disponible</h2>
+      <p class="muted" id="disabledText">El servicio de zona WiFi está desactivado.</p>
+    </section>
+
+    <div class="grid2" id="portalContent">
       <section class="card">
-        <h2>Iniciar sesión</h2>
-        <form id="loginForm" class="row">
-          <div class="field">
-            <label for="code">Código del voucher</label>
-            <input id="code" placeholder="XXXX-XXXX-XXXX" required />
-          </div>
-          <div class="field">
-            <label for="mac">MAC del dispositivo (opcional)</label>
-            <input id="mac" placeholder="AA:BB:CC:DD:EE:FF" />
-          </div>
-          <button class="primary" type="submit">Conectar</button>
-        </form>
-        <p class="small" id="profilesText">Cargando perfiles disponibles...</p>
+        <div class="logo-wrap hidden" id="logoWrap">
+          <img id="portalLogo" alt="Logo del negocio" />
+        </div>
+        <h2>Conectarse</h2>
+
+        <div class="tabs" id="tabs">
+          <button type="button" class="tab active" data-tab="voucher" id="tabButtonVoucher">Voucher</button>
+          <button type="button" class="tab" data-tab="customer" id="tabButtonCustomer">Cuenta de cliente</button>
+          <button type="button" class="tab" data-tab="trial" id="tabButtonTrial">Prueba gratis</button>
+        </div>
+
+        <div class="tab-panel" id="panel-voucher">
+          <form id="loginForm" class="stack">
+            <div class="field">
+              <label for="code">Código del voucher</label>
+              <input id="code" placeholder="XXXX-XXXX-XXXX" autocomplete="off" required />
+            </div>
+            <div class="field">
+              <label for="mac">MAC del dispositivo (opcional)</label>
+              <input id="mac" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" />
+            </div>
+            <button class="primary" type="submit">Conectar con voucher</button>
+          </form>
+        </div>
+
+        <div class="tab-panel hidden" id="panel-customer">
+          <form id="customerForm" class="stack">
+            <div class="field">
+              <label for="customerUser">Usuario prepago</label>
+              <input id="customerUser" autocomplete="username" required />
+            </div>
+            <div class="field">
+              <label for="customerPassword">Contraseña</label>
+              <input id="customerPassword" type="password" autocomplete="current-password" required />
+            </div>
+            <div class="field">
+              <label for="customerMac">MAC del dispositivo (opcional)</label>
+              <input id="customerMac" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" />
+            </div>
+            <button class="primary" type="submit">Entrar con mi cuenta</button>
+          </form>
+        </div>
+
+        <div class="tab-panel hidden" id="panel-trial">
+          <p class="muted" id="trialText">Conecte su dispositivo gratis por unos minutos.</p>
+          <button class="success" id="trialButton" type="button">Iniciar prueba gratuita</button>
+        </div>
+
+        <div class="terms hidden" id="termsBox">
+          <label class="checkline" for="acceptTerms">
+            <input type="checkbox" id="acceptTerms" />
+            <span>Acepto las condiciones de uso de la red WiFi.</span>
+          </label>
+          <div class="terms-text" id="termsText"></div>
+        </div>
+
+        <p class="small" id="profilesText">Cargando planes disponibles...</p>
       </section>
 
       <section class="card" id="sessionCard">
         <h2>Sesión activa</h2>
         <div id="inactive" class="muted">No hay una sesión activa en este navegador.</div>
         <div id="active" class="hidden">
+          <div class="small" id="sessionZone"></div>
           <div class="small" id="sessionProfile"></div>
           <div class="countdown" id="countdown">--:--</div>
           <div class="small" id="sessionEnds"></div>
+          <div class="stats hidden" id="usageStats">
+            <div class="stat"><span>Descarga</span><strong id="bytesIn">0 MB</strong></div>
+            <div class="stat"><span>Subida</span><strong id="bytesOut">0 MB</strong></div>
+          </div>
           <div style="margin-top:16px">
-            <button id="logout">Finalizar sesión</button>
+            <button id="logout" type="button">Finalizar sesión</button>
           </div>
         </div>
       </section>

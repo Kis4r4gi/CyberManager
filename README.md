@@ -1408,7 +1408,7 @@ El servidor publica archivos estáticos desde `wwwroot` en el mismo puerto 5080:
 | --- | --- |
 | `/` | Página de acceso a ambos portales. |
 | `/store` | Tienda del cliente: catálogo, carrito, puntos, canje de PIN y pedidos. |
-| `/hotspot` | Portal cautivo: canje de voucher Wi-Fi y cuenta regresiva de la sesión. |
+| `/hotspot` | Portal cautivo por zona: voucher, cuenta de cliente, prueba gratuita y cuenta regresiva. |
 
 Abra `http://IP-DEL-SERVIDOR:5080/store` desde la red local. La tienda usa las credenciales
 **prepagas** del cliente (usuario y contraseña configurados en *Clientes y saldos*), no las de la
@@ -1450,17 +1450,36 @@ cancelar sus propios pedidos pendientes desde el portal.
   desde la tienda, el saldo y los minutos pasan a la cuenta prepaga del cliente. Si se asocia un
   producto, la generación controla su stock.
 
-### Hotspot Wi-Fi
+### Hotspot Wi-Fi (zonas)
 
-En *Integraciones → Hotspot* se definen perfiles (minutos, velocidad) y se generan vouchers con
-vigencia opcional; los códigos también se hashean y solo se muestran al generarlos. El portal
-cautivo canjea el código, identifica el equipo por MAC y abre una sesión con tiempo controlado;
-el navegador muestra la cuenta regresiva y permite finalizarla. El servicio mantiene la sesión,
-la expira automáticamente y publica los cambios por SignalR. La capa de red está preparada para
-conectarse a RADIUS (NPS, FreeRADIUS, MikroTik, UniFi) sin controladores de kernel; **esa conexión
-aún no está configurada**, por ahora el portal gestiona el alta y el tiempo de la sesión, pero
-**no bloquea el tráfico del dispositivo** ni aplica el límite de velocidad. La comparación con el
-módulo «Control de zona WiFi» de CyberPlanet y la propuesta por fases están en
+*Integraciones → Zonas WiFi* administra una o varias zonas inalámbricas. Cada zona tiene su propia
+red (SSID, rango de IP, puerta de enlace y DNS), su portal cautivo (título, mensaje, logo, idioma,
+términos y métodos de acceso), sus límites (sesiones simultáneas, equipos por cliente, retención
+del historial, puertos y sitios permitidos, MAC bloqueadas) y su controlador de red. El interruptor
+global `HotspotEnabled` enciende o apaga el módulo completo; cada zona tiene además su propio estado
+y, al desactivarla, las sesiones abiertas se cierran.
+
+Métodos de acceso por zona:
+
+- **Voucher**: se generan en *Integraciones → Hotspot*, con perfil, vigencia, etiqueta y zona. Los
+  códigos se guardan hasheados y solo se muestran una vez.
+- **Cuenta de cliente preparaga**: usa el usuario y la contraseña configurados en *Clientes y
+  saldos*; la duración por sesión se ajusta por zona.
+- **Prueba gratuita por dispositivo**: cada equipo puede conectarse gratis una sola vez por zona,
+  entre 10 y 30 minutos. El servidor registra la MAC y rechaza un segundo intento con `409`.
+
+El portal cautivo (`/hotspot`) pide la zona cuando hay más de una, muestra la marca, el aviso y los
+términos configurados, y consulta el estado de la sesión cada 5 segundos para actualizar el
+contador, el consumo y el corte. La sesión se expira en segundo plano cada 30 segundos
+(`HotspotMaintenanceWorker`).
+
+Control real de la red: la zona puede usar **MikroTik RouterOS 7** por API REST (usuarios hotspot
+con `limit-uptime` y `rate-limit`), con la contraseña del controlador cifrada con Data Protection y
+las claves en la carpeta `keys` junto al servidor (o en `ProgramData` si esa carpeta es de solo
+lectura). El botón **Probar** del editor verifica la conexión, sin drivers de kernel. En el modo
+**Solo sesión** el tiempo y los límites se controlan en CyberManager, pero el router **no bloquea el
+tráfico**; el portal lo advierte al iniciar la sesión. La comparación con el módulo «Control de zona
+WiFi» de CyberPlanet y la propuesta por fases están en
 [`docs/ANALISIS-ZONAS-WIFI.md`](docs/ANALISIS-ZONAS-WIFI.md).
 
 ### Impresión controlada y filtrado
@@ -1474,8 +1493,8 @@ módulo «Control de zona WiFi» de CyberPlanet y la propuesta por fases están 
 
 ### Endpoints nuevos
 
-Portal: `/api/store/login|me|catalog|orders|pin/redeem|loyalty` y
-`/api/hotspot/login|logout|profiles`.
+Portal: `/api/store/login|me|catalog|orders|pin/redeem|loyalty`, y
+`/api/hotspot/config|customer-login|free-trial|login|logout|profiles|session/{id}`.
 Consola (rol `Admin`): `/api/admin/store/orders`, `/api/admin/loyalty/*`,
 `/api/admin/pincards/*`, `/api/admin/hotspot/*`, `/api/admin/print/*`, `/api/webfilter/import`
 y `POST /api/station/print` (token de equipo). Los eventos de tienda, puntos, hotspot e impresión

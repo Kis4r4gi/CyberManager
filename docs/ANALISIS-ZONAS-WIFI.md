@@ -2,7 +2,8 @@
 
 > Fecha: 2026-11-30
 > Referencia analizada: `C:\Program Files (x86)\TenaxSoft\CyberPlanet` (CyberPlanet 6.5, TenaxSoft).
-> Implementación propia analizada: módulo *Integraciones → Hotspot* de CyberManager 1.4.1.
+> Implementación propia analizada: módulo *Integraciones → Hotspot* de CyberManager 1.4.1 y su
+> evolución a zonas en 1.5.0.
 
 Este documento resume qué hace la opción de **zonas WiFi** en CyberPlanet, cómo está construida,
 qué tiene hoy CyberManager, las diferencias que importan para vender el servicio y una propuesta
@@ -343,3 +344,33 @@ HotspotSession {
   `addConexion`, `modConexion`, `modTarea`, `segundos_disponibles`, `credito_disponible`,
   `perfil_tarifa`, `SesionesSimultaneas`, `loginPIN`, `infosesion`, `creditopasado`,
   `cambiarclave`, `Comprar Productos`, `Paquete de X minutos/horas de uso de PC`.
+
+---
+
+## 11. Estado de la implementación en CyberManager 1.5.0
+
+La versión 1.5.0 convirtió el hotspot único en **zonas WiFi administrables**:
+
+- **Modelo**: `HotspotZone` y `HotspotFreeTrial` nuevas; `HotspotProfile`, `HotspotVoucher` y
+  `HotspotSession` referencian la zona. La zona inicial se siembra en la primera ejecución y la
+  migración se hace sin EF Migrations (`CREATE TABLE`/`AddColumnIfMissing` en `DbSeeder`).
+- **Administración**: pestaña *Integraciones → Zonas WiFi* con interruptor global, alta/edición
+  completa, activar/desactivar, probar controlador y eliminar (bloqueado si hay historial). Los
+  perfiles pueden ser globales o de una zona; los vouchers se generan por zona.
+- **Portal**: `/hotspot` elige la zona por `zoneId` o selector, aplica marca, aviso, logo, idioma y
+  términos por zona, y ofrece voucher, cuenta de cliente y **prueba gratuita**. El estado de la
+  sesión se consulta cada 5 s para actualizar contador y consumo.
+- **Prueba gratuita**: una vez por dispositivo y zona (clave `MAC > IP > huella del navegador`),
+  entre 10 y 30 minutos; el segundo intento responde `409`. El registro queda en
+  `HotspotFreeTrials` con IP, MAC y sesión asociada.
+- **Sesiones**: límites por zona (simultáneas, equipos por cliente, MAC bloqueadas), cierre al
+  desactivar la zona o el módulo, expiración periódica cada 30 s y sincronización de tráfico con el
+  controlador.
+- **Controlador**: `MikroTikHotspotProvider` por API REST (RouterOS 7) crea usuarios hotspot con
+  `limit-uptime`/`rate-limit`, los revoca al terminar y reconcilia sesiones. La contraseña se cifra
+  con Data Protection y nunca se devuelve por la API. `SessionOnlyHotspotProvider` sigue siendo el
+  modo por defecto y avisa con honestidad que no corta el tráfico.
+- **Pendiente de validación real**: probar el proveedor MikroTik contra un router accesible
+  (creación/revocación/velocidad y reconciliación tras reinicio) y el flujo completo del portal
+  con dispositivos reales. La venta de vouchers desde el POS y el descuento de stock siguen fuera
+  del alcance de esta versión.

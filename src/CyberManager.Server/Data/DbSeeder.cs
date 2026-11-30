@@ -163,11 +163,58 @@ public static class DbSeeder
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_StoreOrders_Number" ON "StoreOrders" ("Number");
             CREATE INDEX IF NOT EXISTS "IX_StoreOrders_Status" ON "StoreOrders" ("Status");
 
+            CREATE TABLE IF NOT EXISTS "HotspotZones" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_HotspotZones" PRIMARY KEY AUTOINCREMENT,
+                "Name" TEXT NOT NULL,
+                "Description" TEXT NULL,
+                "Ssid" TEXT NULL,
+                "NetworkStart" TEXT NULL,
+                "NetworkEnd" TEXT NULL,
+                "Gateway" TEXT NULL,
+                "DnsServers" TEXT NULL,
+                "Provider" INTEGER NOT NULL DEFAULT 0,
+                "ControllerHost" TEXT NULL,
+                "ControllerPort" INTEGER NULL,
+                "ControllerUsername" TEXT NULL,
+                "ControllerSecretCipher" TEXT NULL,
+                "ControllerUseSsl" INTEGER NOT NULL DEFAULT 0,
+                "ControllerAllowInvalidCert" INTEGER NOT NULL DEFAULT 0,
+                "ControllerProfile" TEXT NULL,
+                "PortalTitle" TEXT NOT NULL DEFAULT 'Wi-Fi',
+                "PortalMessage" TEXT NULL,
+                "PortalLogoPath" TEXT NULL,
+                "PortalLanguage" TEXT NOT NULL DEFAULT 'es',
+                "RequireTerms" INTEGER NOT NULL DEFAULT 0,
+                "TermsText" TEXT NULL,
+                "AllowVouchers" INTEGER NOT NULL DEFAULT 1,
+                "AllowCustomerLogin" INTEGER NOT NULL DEFAULT 0,
+                "CustomerSessionMinutes" INTEGER NOT NULL DEFAULT 60,
+                "FreeTrialEnabled" INTEGER NOT NULL DEFAULT 0,
+                "FreeTrialMinutes" INTEGER NOT NULL DEFAULT 15,
+                "AllowPurchases" INTEGER NOT NULL DEFAULT 0,
+                "ShowDataUsage" INTEGER NOT NULL DEFAULT 1,
+                "SimultaneousSessions" INTEGER NOT NULL DEFAULT 0,
+                "MaxDevices" INTEGER NOT NULL DEFAULT 0,
+                "AutoRestartHours" INTEGER NOT NULL DEFAULT 0,
+                "LogRetentionDays" INTEGER NOT NULL DEFAULT 30,
+                "AllowedPorts" TEXT NULL,
+                "WalledGarden" TEXT NULL,
+                "BlockedMacs" TEXT NULL,
+                "DefaultProfileId" INTEGER NULL,
+                "Active" INTEGER NOT NULL DEFAULT 1,
+                "CreatedUtc" TEXT NOT NULL,
+                "UpdatedUtc" TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_HotspotZones_Name" ON "HotspotZones" ("Name");
+            CREATE INDEX IF NOT EXISTS "IX_HotspotZones_Active" ON "HotspotZones" ("Active");
+
             CREATE TABLE IF NOT EXISTS "HotspotProfiles" (
                 "Id" INTEGER NOT NULL CONSTRAINT "PK_HotspotProfiles" PRIMARY KEY AUTOINCREMENT,
                 "Name" TEXT NOT NULL,
+                "Description" TEXT NULL,
                 "Minutes" INTEGER NOT NULL,
                 "SpeedLimitKbps" INTEGER NULL,
+                "ZoneId" INTEGER NULL,
                 "Active" INTEGER NOT NULL,
                 "CreatedUtc" TEXT NOT NULL
             );
@@ -179,6 +226,7 @@ public static class DbSeeder
                 "CodeSalt" TEXT NOT NULL,
                 "Last4" TEXT NULL,
                 "ProfileId" INTEGER NOT NULL,
+                "ZoneId" INTEGER NULL,
                 "ProductId" INTEGER NULL,
                 "CustomerId" INTEGER NULL,
                 "Status" INTEGER NOT NULL,
@@ -189,22 +237,49 @@ public static class DbSeeder
                     FOREIGN KEY ("ProfileId") REFERENCES "HotspotProfiles" ("Id") ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS "IX_HotspotVouchers_ProfileId" ON "HotspotVouchers" ("ProfileId");
+            CREATE INDEX IF NOT EXISTS "IX_HotspotVouchers_ZoneId" ON "HotspotVouchers" ("ZoneId");
 
             CREATE TABLE IF NOT EXISTS "HotspotSessions" (
                 "Id" INTEGER NOT NULL CONSTRAINT "PK_HotspotSessions" PRIMARY KEY AUTOINCREMENT,
                 "VoucherId" INTEGER NOT NULL,
+                "ZoneId" INTEGER NULL,
                 "CustomerId" INTEGER NULL,
                 "MacAddress" TEXT NOT NULL,
                 "IpAddress" TEXT NULL,
+                "DeviceName" TEXT NULL,
+                "UserAgent" TEXT NULL,
+                "DeviceKey" TEXT NULL,
+                "ProviderUser" TEXT NULL,
+                "IsFreeTrial" INTEGER NOT NULL DEFAULT 0,
+                "SpeedLimitKbps" INTEGER NULL,
+                "BytesIn" INTEGER NOT NULL DEFAULT 0,
+                "BytesOut" INTEGER NOT NULL DEFAULT 0,
+                "LastSeenUtc" TEXT NULL,
+                "LastSyncUtc" TEXT NULL,
                 "StartedUtc" TEXT NOT NULL,
                 "EndsUtc" TEXT NOT NULL,
                 "EndedUtc" TEXT NULL,
                 "Status" INTEGER NOT NULL,
+                "EndReason" INTEGER NOT NULL DEFAULT 0,
                 CONSTRAINT "FK_HotspotSessions_HotspotVouchers_VoucherId"
                     FOREIGN KEY ("VoucherId") REFERENCES "HotspotVouchers" ("Id") ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS "IX_HotspotSessions_VoucherId" ON "HotspotSessions" ("VoucherId");
             CREATE INDEX IF NOT EXISTS "IX_HotspotSessions_Status" ON "HotspotSessions" ("Status");
+            CREATE INDEX IF NOT EXISTS "IX_HotspotSessions_ZoneId" ON "HotspotSessions" ("ZoneId");
+            CREATE INDEX IF NOT EXISTS "IX_HotspotSessions_DeviceKey" ON "HotspotSessions" ("DeviceKey");
+
+            CREATE TABLE IF NOT EXISTS "HotspotFreeTrials" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_HotspotFreeTrials" PRIMARY KEY AUTOINCREMENT,
+                "ZoneId" INTEGER NOT NULL,
+                "DeviceKey" TEXT NOT NULL,
+                "MacAddress" TEXT NULL,
+                "IpAddress" TEXT NULL,
+                "SessionId" INTEGER NULL,
+                "StartedUtc" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_HotspotFreeTrials_ZoneId_DeviceKey"
+                ON "HotspotFreeTrials" ("ZoneId", "DeviceKey");
 
             CREATE TABLE IF NOT EXISTS "PrintJobs" (
                 "Id" INTEGER NOT NULL CONSTRAINT "PK_PrintJobs" PRIMARY KEY AUTOINCREMENT,
@@ -226,7 +301,86 @@ public static class DbSeeder
                     FOREIGN KEY ("StationId") REFERENCES "Stations" ("Id") ON DELETE SET NULL
             );
             CREATE INDEX IF NOT EXISTS "IX_PrintJobs_Status" ON "PrintJobs" ("Status");
+
+            -- Verificación de Pago Móvil: cobros pendientes y créditos recibidos.
+            CREATE TABLE IF NOT EXISTS "PagoMovilCharges" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_PagoMovilCharges" PRIMARY KEY AUTOINCREMENT,
+                "Number" TEXT NOT NULL,
+                "AmountVes" TEXT NOT NULL,
+                "AmountUsd" TEXT NOT NULL,
+                "ExchangeRate" TEXT NOT NULL,
+                "Reference" TEXT NULL,
+                "PayerPhone" TEXT NULL,
+                "PayerBank" TEXT NULL,
+                "Notes" TEXT NULL,
+                "Status" INTEGER NOT NULL,
+                "Source" INTEGER NOT NULL,
+                "SaleId" INTEGER NULL,
+                "CreatedByUserId" INTEGER NULL,
+                "VerifiedByUserId" INTEGER NULL,
+                "CreatedUtc" TEXT NOT NULL,
+                "ExpiresUtc" TEXT NOT NULL,
+                "VerifiedUtc" TEXT NULL,
+                "RawMessage" TEXT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_PagoMovilCharges_Number"
+                ON "PagoMovilCharges" ("Number");
+            CREATE INDEX IF NOT EXISTS "IX_PagoMovilCharges_Reference"
+                ON "PagoMovilCharges" ("Reference");
+            CREATE INDEX IF NOT EXISTS "IX_PagoMovilCharges_Status"
+                ON "PagoMovilCharges" ("Status");
+            CREATE INDEX IF NOT EXISTS "IX_PagoMovilCharges_CreatedUtc"
+                ON "PagoMovilCharges" ("CreatedUtc");
+
+            CREATE TABLE IF NOT EXISTS "PagoMovilPayments" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_PagoMovilPayments" PRIMARY KEY AUTOINCREMENT,
+                "Reference" TEXT NOT NULL,
+                "AmountVes" TEXT NOT NULL,
+                "AmountUsd" TEXT NOT NULL,
+                "ExchangeRate" TEXT NOT NULL,
+                "PayerPhone" TEXT NULL,
+                "PayerBank" TEXT NULL,
+                "PaidUtc" TEXT NULL,
+                "ReceivedUtc" TEXT NOT NULL,
+                "Source" INTEGER NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "ChargeId" INTEGER NULL,
+                "Sender" TEXT NULL,
+                "RawMessage" TEXT NULL,
+                "CreatedUtc" TEXT NOT NULL,
+                CONSTRAINT "FK_PagoMovilPayments_PagoMovilCharges_ChargeId"
+                    FOREIGN KEY ("ChargeId") REFERENCES "PagoMovilCharges" ("Id") ON DELETE SET NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_PagoMovilPayments_Reference"
+                ON "PagoMovilPayments" ("Reference");
+            CREATE INDEX IF NOT EXISTS "IX_PagoMovilPayments_Status"
+                ON "PagoMovilPayments" ("Status");
+            CREATE INDEX IF NOT EXISTS "IX_PagoMovilPayments_ChargeId"
+                ON "PagoMovilPayments" ("ChargeId");
             """);
+
+        // Control de zona WiFi: columnas nuevas para instalaciones anteriores a 1.5.0.
+        await AddColumnIfMissingAsync(db, "HotspotProfiles", "Description", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "HotspotProfiles", "ZoneId", "INTEGER NULL");
+        await AddColumnIfMissingAsync(db, "HotspotVouchers", "ZoneId", "INTEGER NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "ZoneId", "INTEGER NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "DeviceName", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "UserAgent", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "DeviceKey", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "ProviderUser", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "IsFreeTrial", "INTEGER NOT NULL DEFAULT 0");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "SpeedLimitKbps", "INTEGER NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "BytesIn", "INTEGER NOT NULL DEFAULT 0");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "BytesOut", "INTEGER NOT NULL DEFAULT 0");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "LastSeenUtc", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "LastSyncUtc", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "HotspotSessions", "EndReason", "INTEGER NOT NULL DEFAULT 0");
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS \"IX_HotspotSessions_ZoneId\" ON \"HotspotSessions\" (\"ZoneId\");");
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS \"IX_HotspotSessions_DeviceKey\" ON \"HotspotSessions\" (\"DeviceKey\");");
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS \"IX_HotspotVouchers_ZoneId\" ON \"HotspotVouchers\" (\"ZoneId\");");
 
         // Columnas añadidas para el control de consolas de videojuegos.
         await AddColumnIfMissingAsync(db, "Stations", "Kind", "INTEGER NOT NULL DEFAULT 0");
@@ -362,11 +516,41 @@ public static class DbSeeder
         await SeedUsersAsync(db);
         await SeedSettingsAsync(db);
         await SeedCatalogAsync(db);
+        await SeedHotspotZoneAsync(db);
         await SeedStationsAsync(db);
         await SeedRateAsync(db);
         await db.SaveChangesAsync();
         await SeedWallpapersAsync(db);
         await SeedWebFilterAsync(db);
+    }
+
+    /// <summary>
+    /// Crea una zona Wi-Fi inicial para que el módulo tenga dónde configurarse.
+    /// El módulo completo sigue desactivado por la clave <c>HotspotEnabled</c>.
+    /// </summary>
+    private static async Task SeedHotspotZoneAsync(AppDbContext db)
+    {
+        if (await db.HotspotZones.AnyAsync()) return;
+
+        var now = DateTime.UtcNow;
+        db.HotspotZones.Add(new HotspotZone
+        {
+            Name = "Zona WiFi principal",
+            Description = "Zona creada automáticamente. Edítela con los datos de su red.",
+            PortalTitle = "Wi-Fi del cyber",
+            PortalMessage = "Conecte su dispositivo con un voucher o pruebe gratis unos minutos.",
+            PortalLanguage = "es",
+            AllowVouchers = true,
+            FreeTrialEnabled = false,
+            FreeTrialMinutes = 15,
+            ShowDataUsage = true,
+            LogRetentionDays = 30,
+            SimultaneousSessions = 0,
+            Active = true,
+            CreatedUtc = now,
+            UpdatedUtc = now
+        });
+        await db.SaveChangesAsync();
     }
 
     /// <summary>Versión del paquete de fondos incluido; al cambiarla se vuelve a sembrar.</summary>
@@ -624,7 +808,12 @@ public static class DbSeeder
             [SettingsKeys.HotspotEnabled] = "false",
             [SettingsKeys.PrintApprovalEnabled] = "false",
             [SettingsKeys.PointsPerUsd] = "100",
-            [SettingsKeys.LoyaltyEarnPercent] = "2"
+            [SettingsKeys.LoyaltyEarnPercent] = "2",
+            [SettingsKeys.PagoMovilEnabled] = "true",
+            [SettingsKeys.PagoMovilIngestToken] = string.Empty,
+            [SettingsKeys.PagoMovilToleranceVes] = "0.01",
+            [SettingsKeys.PagoMovilWindowMinutes] = "1440",
+            [SettingsKeys.PagoMovilAutoVerify] = "true"
         };
 
         // Agrega solo las claves nuevas, sin sobrescribir la configuración existente.

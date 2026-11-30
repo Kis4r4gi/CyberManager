@@ -9,6 +9,7 @@ using CyberManager.Server.Security;
 using CyberManager.Server.Services;
 using CyberManager.Shared;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -84,6 +85,35 @@ builder.Services.AddScoped<PrepaidService>();
 builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<PinCardService>();
 builder.Services.AddScoped<HotspotService>();
+
+// ---- Control de zona WiFi ----
+// Las claves de Data Protection se guardan junto a la base de datos para que la
+// contraseña del controlador siga siendo descifrable después de reiniciar o mover
+// la instalación. El secreto nunca se escribe en texto plano.
+var dataProtectionKeys = Path.Combine(AppContext.BaseDirectory, "keys");
+try
+{
+    Directory.CreateDirectory(dataProtectionKeys);
+    var probe = Path.Combine(dataProtectionKeys, ".write-test");
+    File.WriteAllText(probe, "ok");
+    File.Delete(probe);
+}
+catch (Exception)
+{
+    // Si la carpeta del servidor es de solo lectura, las claves van a ProgramData.
+    dataProtectionKeys = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "CyberManager", "keys");
+    Directory.CreateDirectory(dataProtectionKeys);
+}
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeys))
+    .SetApplicationName("CyberManager");
+builder.Services.AddSingleton<SecretProtector>();
+builder.Services.AddSingleton<HotspotProviderFactory>();
+builder.Services.AddHttpClient("hotspot", c => c.Timeout = TimeSpan.FromSeconds(12));
+builder.Services.AddHostedService<HotspotMaintenanceWorker>();
+
 builder.Services.AddScoped<PrintService>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<ReportService>();

@@ -410,6 +410,27 @@ public class CyberApi : ApiClient
     public Task EndHotspotSessionAsync(int id, HotspotSessionStatus status)
         => PostAsync($"/api/admin/hotspot/sessions/{id}/end?status={status}", new { });
 
+    // ---- control de zona WiFi ----
+    public Task<HotspotOverviewDto> HotspotOverviewAsync()
+        => GetAsync<HotspotOverviewDto>("/api/admin/hotspot/overview");
+
+    public Task<List<HotspotZoneDto>> HotspotZonesAsync()
+        => GetAsync<List<HotspotZoneDto>>("/api/admin/hotspot/zones");
+
+    public Task<HotspotZoneDto> SaveHotspotZoneAsync(int? id, SaveHotspotZoneRequest req)
+        => id is int zid
+            ? PutAsync<HotspotZoneDto>($"/api/admin/hotspot/zones/{zid}", req)
+            : PostAsync<HotspotZoneDto>("/api/admin/hotspot/zones", req);
+
+    public Task<HotspotZoneDto> SetHotspotZoneActiveAsync(int id, bool active)
+        => PostAsync<HotspotZoneDto>(
+            $"/api/admin/hotspot/zones/{id}/active?active={active.ToString().ToLower()}", new { });
+
+    public Task<HotspotZoneTestResultDto> TestHotspotZoneAsync(int id)
+        => PostAsync<HotspotZoneTestResultDto>($"/api/admin/hotspot/zones/{id}/test", new { });
+
+    public Task DeleteHotspotZoneAsync(int id) => DeleteAsync($"/api/admin/hotspot/zones/{id}");
+
     public Task<List<PrintJobDto>> PrintJobsAsync(PrintJobStatus? status = null)
         => GetAsync<List<PrintJobDto>>($"/api/admin/print{(status is PrintJobStatus s ? $"?status={s}" : string.Empty)}");
 

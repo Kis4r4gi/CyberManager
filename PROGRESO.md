@@ -15,12 +15,12 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. El **servidor 1.4.1 está instalado y corriendo** (tarea programada,
-puerto 5080) en este equipo con la ruta `C:\CyberManager\Servidor`, al igual que la consola. El
-paquete de actualización del cliente también está en 1.4.1. Tras un reinicio del equipo la IP del
-servidor pasó a `192.168.1.10`; los equipos siguen reportando correctamente porque resuelven la
-dirección por descubrimiento. La estación 11 (`14:AB:C5:D4:30:F5`, IP informada `192.168.1.4`)
-estaba offline al verificar y conservaba 1.3.43; se actualizará al reconectarse.
+arquitectura al instalar. Los instaladores **1.5.0** están generados en `dist\` y `artifacts\`. En
+este equipo no hay una instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva los
+respaldos y la carpeta `Server` con la base de datos, pero no los binarios ni `appsettings.json`, y
+no hay proceso ni tarea programada. La verificación de la versión 1.5.0 se hizo con un servidor y
+una base temporales. Los equipos de la red siguen resolviendo el servidor por descubrimiento cuando
+esté instalado.
 
 Los fondos y los videos promocionales se administran en una única sección, **Sistema → Fondos y
 videos**, con pestañas independientes. En la pantalla bloqueada ambos se alternan: un fondo durante
@@ -2349,6 +2349,44 @@ un cliente con una factura, se borró y se comprobó que la factura sigue visibl
 `customerId=null`. Se eliminaron los registros de prueba. `/api/health` → `1.4.0 ok`; manifiesto y
 paquetes en 1.4.0 con hashes coincidentes y descargas HTTP 206. La estación 11 continúa offline y
 tomará el paquete 1.4.0 al reconectarse.
+
+### Control de zona WiFi en 1.5.0 (2026-11-30)
+
+El hotspot dejó de ser único y global: ahora **Integraciones → Zonas WiFi** administra varias zonas,
+con interruptor general `HotspotEnabled`, activación por zona y un editor completo (SSID, rango de
+IP, puerta de enlace, DNS, portal, términos, logo, idioma, límites, MAC bloqueadas, perfil
+predeterminado y controlador). Al desactivar una zona o el módulo, las sesiones abiertas se cierran.
+
+**Accesos del portal.** Voucher, cuenta de cliente prepaga y **prueba gratuita por dispositivo**
+(una vez por zona, entre 10 y 30 minutos). La prueba se identifica por MAC, luego IP y, como
+respaldo, la huella del navegador; el segundo intento responde `409`. El portal elige la zona,
+muestra su marca y términos, y consulta `/api/hotspot/session/{id}` cada 5 segundos para el
+contador, el consumo y el corte.
+
+**Controlador de red.** Abstracción `IHotspotNetworkProvider`: `SessionOnlyHotspotProvider` (modo
+por defecto, honesto: no corta el tráfico) y `MikroTikHotspotProvider` (RouterOS 7 por API REST,
+usuarios hotspot con `limit-uptime` y `rate-limit`, revocación y reconciliación). El secreto se
+cifra con Data Protection, las claves se guardan en `keys` junto al servidor (o en `ProgramData`
+si la carpeta es de solo lectura) y la API nunca devuelve la contraseña. El editor tiene un botón
+**Probar conexión**.
+
+**Modelo y migración.** `HotspotZone` y `HotspotFreeTrial`, con zona en perfiles, vouchers y
+sesiones. La base se actualiza sin EF Migrations: `CREATE TABLE` y `AddColumnIfMissing` en
+`DbSeeder`, más una zona inicial sembrada. Compilación Debug y Release con **0 errores y 0
+advertencias**.
+
+**Prueba de humo** (servidor y base temporales en el puerto 5099, sin tocar la instalación):
+salud `1.4.1` antes del cambio; activación del módulo; zona inicial; perfil y dos vouchers; login
+con voucher (60 min, `SessionOnly` con aviso honesto); estado `Active` con 3600 s restantes; cierre
+por el portal (`Ended`); prueba gratuita de 15 min y rechazo `409` del segundo intento; guardado del
+controlador MikroTik con secreto cifrado (sin texto plano en la base); prueba de conexión fallida
+con mensaje claro contra un puerto cerrado; restauración del modo `SessionOnly` y del módulo
+desactivado.
+
+**Pendiente de validación real:** probar el proveedor MikroTik contra un router accesible y el
+portal con dispositivos reales. En este equipo no hay una instalación activa de CyberManager (no
+hay proceso, tarea ni binarios en `C:\CyberManager\Servidor`; solo quedan datos y respaldos), por
+lo que la verificación se hizo con la base temporal y los instaladores quedan listos para instalar.
 
 ### Biopago y publicación 1.4.1 (2026-11-30)
 
