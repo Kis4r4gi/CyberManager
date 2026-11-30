@@ -34,6 +34,8 @@ public sealed class ProductsView : UserControl, IRefreshable
             Kit.Col("Stock", nameof(ProductRow.Stock), 80),
             Kit.Col("Mínimo", nameof(ProductRow.MinStock), 80),
             Kit.Col("IVA", nameof(ProductRow.Tax), 70),
+            Kit.Col("Puntos", nameof(ProductRow.Points), 80),
+            Kit.Col("Promo", nameof(ProductRow.Promo), 150),
             Kit.Col("Estado", nameof(ProductRow.Status), 100));
 
         _categoriesGrid = Kit.Table(
@@ -543,6 +545,8 @@ public sealed class ProductRow
         Stock = product.IsService ? "Servicio" : $"{product.Stock:N0} {product.Unit}";
         MinStock = product.IsService ? "—" : product.MinStock.ToString("N0");
         Tax = $"{product.TaxRate:N0}%";
+        Points = product.PointsPrice > 0 ? product.PointsPrice.ToString("N0") : "—";
+        Promo = product.PromoLabel ?? "—";
         Status = product.Active ? (product.LowStock ? "Stock bajo" : "Activo") : "Inactivo";
         StatusBrush = !product.Active ? "#8FA4C4" : product.LowStock ? "#F59E0B" : "#22C55E";
         Price = product.Price;
@@ -558,6 +562,8 @@ public sealed class ProductRow
     public string Stock { get; }
     public string MinStock { get; }
     public string Tax { get; }
+    public string Points { get; }
+    public string Promo { get; }
     public string Status { get; }
     public string StatusBrush { get; }
 }
@@ -650,6 +656,8 @@ public sealed class ProductDialog : FormDialog
     private readonly TextBox _minStock;
     private readonly TextBox _unit;
     private readonly TextBox _tax;
+    private readonly TextBox _points;
+    private readonly TextBox _promo;
     private readonly CheckBox _service;
     private readonly CheckBox _active;
 
@@ -678,6 +686,9 @@ public sealed class ProductDialog : FormDialog
         _minStock = Add(new TextBox { Text = (product?.MinStock ?? 0).ToString("0.##") }, "Stock mínimo para alerta");
         _unit = Add(new TextBox { Text = product?.Unit ?? "und" }, "Unidad de medida");
         _tax = Add(new TextBox { Text = (product?.TaxRate ?? 16m).ToString("0.##") }, "IVA (%)");
+        _points = Add(new TextBox { Text = (product?.PointsPrice ?? 0).ToString("N0") },
+            "Precio en puntos (0 = no canjeable)");
+        _promo = Add(new TextBox { Text = product?.PromoLabel ?? string.Empty }, "Etiqueta promocional (opcional)");
 
         _service = AddCheck("Es un servicio (no controla inventario)", product?.IsService ?? false);
         _active = AddCheck("Producto activo", product?.Active ?? true);
@@ -701,9 +712,11 @@ public sealed class ProductDialog : FormDialog
         var minStock = ParseDecimal(_minStock, "Stock mínimo");
         var tax = ParseDecimal(_tax, "IVA");
 
+        var points = int.TryParse(_points.Text, out var parsedPoints) ? Math.Max(0, parsedPoints) : 0;
         Result = new SaveProductRequest(sku, _name.Text.Trim(), categoryId, price, cost, stock, minStock,
             string.IsNullOrWhiteSpace(_unit.Text) ? "und" : _unit.Text.Trim(),
-            _service.IsChecked == true, tax, _active.IsChecked == true);
+            _service.IsChecked == true, tax, _active.IsChecked == true,
+            points, string.IsNullOrWhiteSpace(_promo.Text) ? null : _promo.Text.Trim());
 
         base.OnAccept();
     }

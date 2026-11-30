@@ -21,6 +21,8 @@ public class Customer
     public string? PasswordSalt { get; set; }
     /// <summary>Minutos prepago disponibles en la cuenta del cliente.</summary>
     public int PrepaidMinutes { get; set; }
+    /// <summary>Saldo actual de puntos de fidelización (cache del ledger).</summary>
+    public int LoyaltyPoints { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public List<CustomerTransaction> Transactions { get; set; } = new();
 }

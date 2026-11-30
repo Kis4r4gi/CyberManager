@@ -22,7 +22,8 @@ public partial class MainWindow : Window
     /// <summary>Vistas reservadas a administradores y técnicos.</summary>
     private static readonly HashSet<string> AdministrativeViews = new(StringComparer.Ordinal)
     {
-        "products", "inventory", "purchases", "stations", "media", "reports", "troubleshoot", "settings"
+        "products", "inventory", "purchases", "stations", "media", "reports", "troubleshoot",
+        "integrations", "settings"
     };
 
     private readonly Dictionary<string, UserControl> _views = new();
@@ -278,6 +279,7 @@ public partial class MainWindow : Window
                 "media" => new MediaView(),
                 "reports" => new ReportsView(),
                 "troubleshoot" => new TroubleshootView(),
+                "integrations" => new IntegrationsView(),
                 "settings" => new SettingsView(),
                 _ => new DashboardView()
             };

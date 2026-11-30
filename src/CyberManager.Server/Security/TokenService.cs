@@ -36,4 +36,34 @@ public class TokenService
 
         return (new JwtSecurityTokenHandler().WriteToken(token), expires);
     }
+
+    /// <summary>
+    /// Token de corta duración para el portal del cliente. Usa el mismo secret JWT
+    /// pero un rol independiente, por lo que no puede llamar a endpoints de administración.
+    /// </summary>
+    public (string Token, DateTime ExpiresUtc) CreateCustomerToken(Customer customer)
+    {
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var hours = Math.Clamp(double.Parse(_config["Jwt:CustomerExpireHours"] ?? "8"), 0.25, 24);
+        var expires = DateTime.UtcNow.AddHours(hours);
+
+        var claims = new List<Claim>
+        {
+            new("customerId", customer.Id.ToString()),
+            new(ClaimTypes.NameIdentifier, customer.Id.ToString()),
+            new(ClaimTypes.Name, customer.Username ?? customer.Name),
+            new("fullName", customer.Name),
+            new(ClaimTypes.Role, "Customer")
+        };
+
+        var token = new JwtSecurityToken(
+            issuer: _config["Jwt:Issuer"],
+            audience: _config["Jwt:Audience"],
+            claims: claims,
+            expires: expires,
+            signingCredentials: creds);
+
+        return (new JwtSecurityTokenHandler().WriteToken(token), expires);
+    }
 }

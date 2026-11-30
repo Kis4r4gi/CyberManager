@@ -15,11 +15,12 @@ public static class Mappers
     public static ProductDto ToDto(Product p) => new(
         p.Id, p.Sku, p.Name, p.CategoryId, p.Category?.Name, p.Category?.Color,
         p.Price, p.Cost, p.Stock, p.MinStock, p.Unit, p.IsService, p.TaxRate,
-        p.Active, p.Stock <= p.MinStock);
+        p.Active, p.Stock <= p.MinStock, p.PointsPrice, p.PromoLabel);
 
     public static CustomerDto ToDto(Customer c) => new(
         c.Id, c.Name, c.Phone, c.Email, c.DocumentId, c.Address, c.FiscalData,
-        c.Balance, c.CreditLimit, c.IsMember, c.Active, c.Notes, c.CreatedUtc, c.DocumentType);
+        c.Balance, c.CreditLimit, c.IsMember, c.Active, c.Notes, c.CreatedUtc, c.DocumentType,
+        c.LoyaltyPoints);
 
     public static SaleItemDto ToDto(SaleItem i) => new(
         i.Id, i.ProductId, i.Description, i.Quantity, i.UnitPrice, i.Discount, i.Total);

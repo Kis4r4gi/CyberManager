@@ -341,6 +341,7 @@ public class EmailService
         PaymentMethod.Mixed => "Pago mixto",
         PaymentMethod.Pending => "Pendiente por cobrar",
         PaymentMethod.PagoMovil => "Pago Móvil",
+        PaymentMethod.Biopago => "Biopago",
         _ => method.ToString()
     };
 }

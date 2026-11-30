@@ -182,7 +182,7 @@ public sealed class CashView : UserControl, IRefreshable
             _openingValue.Text = $"$ {cash.OpeningAmount:N2}";
             _cashSalesValue.Text = $"$ {cash.SalesCash:N2}";
             _usdSalesValue.Text = $"$ {cash.SalesCashUsd:N2}";
-            _cardSalesValue.Text = $"$ {cash.SalesCard + cash.SalesTransfer:N2}";
+            _cardSalesValue.Text = $"$ {cash.SalesCard + cash.SalesTransfer + cash.SalesBiopago:N2}";
             _outflowsValue.Text = $"$ {cash.Expenses + cash.Withdrawals + cash.Refunds:N2}";
             _expectedValue.Text = $"$ {cash.ExpectedAmount:N2}";
             _openingValue.ToolTip = $"Tasa de apertura: {cash.OpeningExchangeRate:N2} Bs/USD";
@@ -274,7 +274,8 @@ public sealed class CashView : UserControl, IRefreshable
         AddSummary("Ventas efectivo Bs", cash.SalesCash);
         AddSummary("Ventas efectivo USD", cash.SalesCashUsd);
         AddSummary("Tarjeta", cash.SalesCard);
-        AddSummary("Transferencias", cash.SalesTransfer);
+        AddSummary("Transferencias / Pago Móvil", cash.SalesTransfer);
+        AddSummary("Biopago", cash.SalesBiopago);
         AddSummary("Depósitos", cash.Deposits);
         AddSummary("Retiros", -cash.Withdrawals);
         AddSummary("Gastos", -cash.Expenses);

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CyberManager · Hotspot</title>
+  <link rel="stylesheet" href="/portal.css" />
+</head>
+<body>
+  <main class="shell">
+    <div class="topbar">
+      <div>
+        <h1>Hotspot Wi-Fi</h1>
+        <div class="small">Portal cautivo: canjee un voucher para iniciar su sesión.</div>
+      </div>
+      <nav>
+        <a href="/">Portales</a>
+        <a href="/store">Tienda</a>
+      </nav>
+    </div>
+
+    <div id="notice" class="notice"></div>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>Iniciar sesión</h2>
+        <form id="loginForm" class="row">
+          <div class="field">
+            <label for="code">Código del voucher</label>
+            <input id="code" placeholder="XXXX-XXXX-XXXX" required />
+          </div>
+          <div class="field">
+            <label for="mac">MAC del dispositivo (opcional)</label>
+            <input id="mac" placeholder="AA:BB:CC:DD:EE:FF" />
+          </div>
+          <button class="primary" type="submit">Conectar</button>
+        </form>
+        <p class="small" id="profilesText">Cargando perfiles disponibles...</p>
+      </section>
+
+      <section class="card" id="sessionCard">
+        <h2>Sesión activa</h2>
+        <div id="inactive" class="muted">No hay una sesión activa en este navegador.</div>
+        <div id="active" class="hidden">
+          <div class="small" id="sessionProfile"></div>
+          <div class="countdown" id="countdown">--:--</div>
+          <div class="small" id="sessionEnds"></div>
+          <div style="margin-top:16px">
+            <button id="logout">Finalizar sesión</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="/hotspot.js"></script>
+</body>
+</html>

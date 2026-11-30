@@ -57,7 +57,9 @@ public enum PaymentMethod
     /// <summary>Cargado a la cuenta de la estación; se cobra al cerrar la sesión.</summary>
     Pending = 6,
     /// <summary>Pago Móvil venezolano (cobro electrónico en bolívares).</summary>
-    PagoMovil = 7
+    PagoMovil = 7,
+    /// <summary>Biopago venezolano (cobro electrónico en bolívares).</summary>
+    Biopago = 8
 }
 
 public enum Currency
@@ -176,6 +178,52 @@ public enum WebFilterRuleKind
     Domain = 0,
     /// <summary>Palabra clave que se busca en el nombre del sitio.</summary>
     Keyword = 1
+}
+
+/// <summary>Movimiento del programa de puntos (ledger inmutable).</summary>
+public enum LoyaltyEntryType
+{
+    Earn = 0,
+    Redeem = 1,
+    Adjustment = 2,
+    Refund = 3
+}
+
+/// <summary>Estado de un pedido de la tienda web.</summary>
+public enum StoreOrderStatus
+{
+    Pending = 0,
+    Approved = 1,
+    Rejected = 2,
+    Cancelled = 3
+}
+
+/// <summary>Estado de una tarjeta PIN prepaga.</summary>
+public enum PinCardStatus
+{
+    Available = 0,
+    Activated = 1,
+    Redeemed = 2,
+    Disabled = 3
+}
+
+/// <summary>Estado de una sesión del hotspot.</summary>
+public enum HotspotSessionStatus
+{
+    Active = 0,
+    Ended = 1,
+    Expired = 2,
+    Cancelled = 3
+}
+
+/// <summary>Estado de un trabajo de impresión enviado a aprobación.</summary>
+public enum PrintJobStatus
+{
+    Pending = 0,
+    Approved = 1,
+    Rejected = 2,
+    Printed = 3,
+    Failed = 4
 }
 
 /// <summary>Orden en el que cada estación recorre los fondos activos.</summary>

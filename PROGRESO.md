@@ -1,6 +1,6 @@
 # Estado del proyecto y continuación automática
 
-> Última actualización: 2026-11-25
+> Última actualización: 2026-11-30
 > Este archivo permite retomar el trabajo exactamente donde quedó. Léalo completo antes de continuar.
 
 ## Objetivo
@@ -15,9 +15,9 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. El **servidor 1.4.0 está instalado y corriendo** (tarea programada,
+arquitectura al instalar. El **servidor 1.4.1 está instalado y corriendo** (tarea programada,
 puerto 5080) en este equipo con la ruta `C:\CyberManager\Servidor`, al igual que la consola. El
-paquete de actualización del cliente también está en 1.4.0. Tras un reinicio del equipo la IP del
+paquete de actualización del cliente también está en 1.4.1. Tras un reinicio del equipo la IP del
 servidor pasó a `192.168.1.10`; los equipos siguen reportando correctamente porque resuelven la
 dirección por descubrimiento. La estación 11 (`14:AB:C5:D4:30:F5`, IP informada `192.168.1.4`)
 estaba offline al verificar y conservaba 1.3.43; se actualizará al reconectarse.
@@ -82,9 +82,10 @@ Credenciales demo: `admin` / `admin123` y `cajero` / `cajero123`.
 - Sesiones prepago, postpago y cortesía; pausar, reanudar, extender, transferir y finalizar.
 - Paquetes de tiempo con minutos de bono, seleccionables al iniciar la sesión; el paquete cobra
   su precio por adelantado y suma los minutos de bono. Reservas y clientes con saldo.
-- Formas de pago venezolanas: efectivo Bs/USD, tarjeta, transferencia, **Pago Móvil**, saldo del
-  cliente, mixto y pendiente. Pago Móvil se trata como cobro electrónico: suma a los totales de
-  transferencia y no al efectivo esperado en caja.
+- Formas de pago venezolanas: efectivo Bs/USD, tarjeta, transferencia, **Pago Móvil**, **Biopago**,
+  saldo del cliente, mixto y pendiente. Pago Móvil y Biopago se tratan como cobros electrónicos:
+  no suman al efectivo esperado en caja; Pago Móvil va con transferencias y Biopago tiene su
+  propia línea en el cierre.
 - Consumos cargados a la sesión (`Pending`) y cobrados al cerrar, o venta directa en POS.
 - **Consolas de videojuegos**: `StationKind.Pc/Console/Other`, plataforma y cantidad de mandos.
   El tablero muestra tipo, plataforma y mandos; el alta/edición de equipos los persiste.
@@ -103,8 +104,8 @@ Credenciales demo: `admin` / `admin123` y `cajero` / `cajero123`.
 ### Caja, ventas y facturación
 
 - Apertura/cierre de caja con fondo, esperado, contado y diferencia.
-- Formas de pago: `Cash`, `CashUsd`, `Card`, `Transfer`, `PagoMovil`, `CustomerBalance`, `Mixed`
-  y `Pending`.
+- Formas de pago: `Cash`, `CashUsd`, `Card`, `Transfer`, `PagoMovil`, `Biopago`,
+  `CustomerBalance`, `Mixed` y `Pending`.
 - Precios con IVA incluido, RIF del negocio y del cliente, numeración de facturas y notas de
   entrega.
 - Descuentos, devoluciones y gastos de caja.
@@ -1052,8 +1053,8 @@ Credenciales demo: `admin` / `admin123` y `cajero` / `cajero123`.
   - `finish` llama a `SessionService.StopAsync` con `CustomerBalance` y `ChargeTime: false`,
     devuelve los minutos no usados al monedero y cobra los consumos pendientes al saldo.
     `SessionService.StopAsync` ya no exige una caja abierta cuando el cobro es con
-    `PaymentMethod.CustomerBalance`; solo los medios en efectivo/tarjeta/transferencia/Pago Móvil
-    la requieren.
+    `PaymentMethod.CustomerBalance`; solo los medios en efectivo/tarjeta/transferencia/Pago Móvil/
+    Biopago la requieren.
 - **Cliente**: `LockWindow` muestra el botón **Iniciar sesión** con el menú *Usuario prepagado* /
   *Administrador*; se eliminó el atajo Ctrl+Shift+F12 y el bloqueo de teclado ya no lo permite.
   `PrepaidWindow` gestiona registro, login, compra, inicio y cambio de cuenta; `AdminLoginWindow`
@@ -2349,6 +2350,91 @@ un cliente con una factura, se borró y se comprobó que la factura sigue visibl
 paquetes en 1.4.0 con hashes coincidentes y descargas HTTP 206. La estación 11 continúa offline y
 tomará el paquete 1.4.0 al reconectarse.
 
+### Biopago y publicación 1.4.1 (2026-11-30)
+
+**Biopago** se agregó como octavo valor del enum `PaymentMethod` (`Biopago = 8`, al final, para no
+alterar los valores persistidos) y se trata como cobro electrónico en bolívares, igual que Pago
+Móvil y Transferencia: se cobra el total exacto, no genera cambio y **no aumenta el efectivo
+esperado en caja**. Está disponible en el POS, el cobro/cierre de sesión, la venta de tiempo, las
+recargas de saldo y los pagos a proveedores. `CashService` calcula `salesBiopago`, el cierre lo
+muestra en su propia línea y lo suma al bloque de tarjeta/transferencia; el correo de cierre y las
+etiquetas lo identifican como «Biopago». Se conservaron las validaciones de venta, devolución y
+recarga.
+
+**Verificación:** compilación Debug y Release con 0 errores y 0 advertencias. Con servidor y base
+temporales, una venta de 10 USD con Biopago registró `saleMethod=Biopago`, `salesBiopago=10`,
+`salesCash=0`, `salesTransfer=0`, `expectedAmount=100` sin cambios y diferencia de cierre 0.
+
+**Despliegue:** instaladores 1.4.1 generados; servidor y consola copiados a `C:\CyberManager\Servidor`
+conservando `appsettings.json`, `web.config`, la base de datos, `Logs`, `respaldos` y `ClientUpdate`
+(con respaldos `_server-pre-1.4.1-*`, `_admin-pre-1.4.1-*` y `_clientupdate-pre-1.4.1-*`). Se
+copiaron `client.zip`, `agent.zip` y `manifest.json` en 1.4.1 y se publicó
+`C:\CyberManager\CyberManager-Agente-1.4.1-x64.zip` sin `appsettings.json` para no sobrescribir la
+identidad de los equipos. `/api/health` → `1.4.1 ok`; manifiesto con hashes de cliente y agente
+coincidentes; descargas HTTP 206. La estación 11 sigue offline y tomará 1.4.1 al reconectarse.
+
+### Análisis de zonas WiFi de CyberPlanet (2026-11-30)
+
+Se analizó el módulo «Control de zona WiFi» de CyberPlanet 6.5 en
+`C:\Program Files (x86)\TenaxSoft\CyberPlanet`: `HotspotManager.exe`, `ServicioMonitor.exe` con el
+filtro NDIS `tenaxdrv.sys`, el portal `WebServerCP` (puerto 8082), la base MySQL `hostpot`
+(puerto 51897) y el proxy Squid. CyberPlanet maneja **una sola zona por instalación** (rango IP
+`192.168.137.0/24` y redirección a `login.html`); las tablas `Zonas`/`Zonas_PCs` de la base
+`cyber65` son zonas de PC del POS, no WiFi. El portal permite login de cliente registrado o PIN,
+compra de productos y de tiempo de PC, puntos/promos y cambio de contraseña; el bloqueo real lo
+hace el driver por MAC cuando se agotan `segundos_disponibles`, con una lista blanca de 25 reglas
+de puertos y filtrado de contenido con Squid.
+
+El hotspot de CyberManager 1.4.1 tiene perfiles, vouchers hasheados, sesiones con expiración,
+portal `/hotspot`, eventos SignalR y administración con rol `Admin`, pero **no bloquea la red**:
+la expiración solo cambia el estado en la base; tampoco aplica el límite de velocidad, no registra
+tráfico ni la IP real, no tiene varias zonas, no vende el voucher desde caja y no integra
+RADIUS/controlador AP. El análisis completo, la comparación y la propuesta por fases están en
+`docs/ANALISIS-ZONAS-WIFI.md`.
+
+---
+
+### Integración de CyberPlanet en CyberManager (2026-11-30, sin publicar)
+
+Se analizó estáticamente `CSservidor.exe` (CyberPlanet TenaxSoft 6.5) y se incorporaron a CyberManager
+solo las funciones que faltaban, **reutilizando** `Product`, `Customer`, `Session`, `SaleService`,
+`PrepaidService`, `PasswordHasher`, SignalR y la configuración existente. No se copiaron archivos ni
+secretos del instalador antiguo (`SvrMonitor.ini`, `ultravnc.ini`, clave JWT).
+
+**Cimientos.** Entidades nuevas `LoyaltyLedgerEntry`, `PinCard`, `StoreOrder`, `HotspotProfile`,
+`HotspotVoucher`, `HotspotSession` y `PrintJob`, con DTOs y enums compartidos. Extensiones sin romper
+el esquema anterior: `Customer.LoyaltyPoints`, `Product.PointsPrice/PromoLabel` y
+`WebFilterRule.Category/Schedule`. No hay migraciones EF: `EnsureCreatedAsync` más
+`DbSeeder.EnsureCompatibilityAsync` crean tablas/columnas/índices que falten en SQLite.
+
+**Tienda y puntos.** `StoreOrder` es un sobre de aprobación: el pedido se crea `Pending`, la consola
+lo aprueba y entonces `SaleService` genera la venta real (con caja abierta y tasa del día). El saldo
+de puntos es una caché del ledger inmutable; se otorgan al cobrar, se revierten al anular y se pueden
+ajustar manualmente con motivo. `SaleService` quedó integrado en ambos sentidos.
+
+**PIN y hotspot.** Los códigos de tarjetas y vouchers se guardan con hash PBKDF2 y solo se muestran
+una vez. El portal cautivo canjea vouchers, crea sesiones con expiración y publica el cambio por
+SignalR. La capa de proveedor de red queda preparada para RADIUS/NPS/FreeRADIUS/MikroTik/UniFi; la
+conexión al equipo de red aún no está configurada.
+
+**Filtrado e impresión.** Importación de reglas con categoría y horario, sin duplicados; el proxy del
+agente evalúa la franja y las reglas con horario se excluyen de `hosts`. Los trabajos de impresión
+de las estaciones pasan a revisión y el archivo solo se descarga tras aprobarlos.
+
+**Superficie de usuario.** Nueva sección *Integraciones* en la consola (pedidos, PIN, hotspot,
+impresión y configuración de módulos), columnas de puntos/promo en productos y clientes, botón de
+ajuste de puntos, y campos de categoría/horario en NetFiltroWeb. Portales estáticos `/`, `/store` y
+`/hotspot` servidos por el propio servidor con `UseStaticFiles()`.
+
+**Flags nuevos (desactivados por defecto):** `StoreEnabled`, `HotspotEnabled` y
+`PrintApprovalEnabled`; equivalencia `PointsPerUsd=100` y retorno `LoyaltyEarnPercent=2`. Se pueden
+cambiar en *Integraciones → Configuración* o con `PUT /api/settings`.
+
+**Verificación:** compilación de la solución con 0 errores y 0 advertencias tras cada etapa; arranque
+con base temporal y `/api/health` en `1.4.0`; prueba integral con pedido aprobado → venta creada →
+puntos otorgados → PIN canjeado → sesión Wi-Fi iniciada → regla de filtro importada. Queda pendiente
+probar los portales en un navegador contra la instalación real y conectar el hotspot al equipo de red.
+
 ---
 
 ## Pendientes / siguientes pasos
@@ -2388,14 +2474,17 @@ tomará el paquete 1.4.0 al reconectarse.
 - Para publicar una versión nueva: recompilar con `scripts/build-installer.ps1`, confirmar el
   cambio de `version.props` y ejecutar
   `gh release create v<versión> --target main artifacts/CyberManager-Servidor-<versión>.exe artifacts/CyberManager-Estacion-<versión>.exe`.
-- Release actual: **v1.4.0**
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.0>) con
-  `CyberManager-Servidor-1.4.0.exe`, `CyberManager-Estacion-1.4.0.exe` y
-  `CyberManager-Agente-1.4.0-x64.zip`. El instalador unificado quedó fuera del proyecto y de la
-  release. La release anterior publicada es `v1.3.58`
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.3.58>).
-- Publicación confirmada el 2026-11-26 con `gh release create v1.4.0 --target main`, sin prerelease.
+- Release actual: **v1.4.1**
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.1>) con
+  `CyberManager-Servidor-1.4.1.exe`, `CyberManager-Estacion-1.4.1.exe` y
+  `CyberManager-Agente-1.4.1-x64.zip`. La release anterior publicada es `v1.4.0`
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.0>).
+- Publicación confirmada el 2026-11-30 con `gh release create v1.4.1 --target main`, sin prerelease.
   SHA-256 publicados en las notas: servidor
+  `041A71E6DCFB855DE7B1F5308EFE63B3608CE3C161334DBAFDACD4B67083E69E`, estación
+  `031CCA39B81CFF2ABE978F7B7E2CF6C188A140D26433FB6DD48BA3110251E77B` y agente
+  `0232E71C0DDE695E26A4EDF058EBAC0C91E61AAC1F65FC4F304822EFF7C53916`.
+- La versión 1.4.0 se publicó el 2026-11-26 con hashes servidor
   `BE42BD29732A0AB965F2D16BB8B7AEE08F7F24DF411B39C43198CD8E8B4A424B`, estación
   `88CC656FEEC98F791FA1974E3D73454A99B4A6FFBEBAE8E9009EBC7A612471A4` y agente
   `B53189982F4FCE3FE8032DFAA6DAA841696338EF67CA96667B18358156304E6D`.

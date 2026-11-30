@@ -364,6 +364,61 @@ public class CyberApi : ApiClient
             $"/api/updates/latest?refresh={(refresh ? "true" : "false")}&cached={(cached ? "true" : "false")}");
 
     public Task<UpdateInfoDto> DismissUpdateAsync(string version) => PostAsync<UpdateInfoDto>("/api/updates/dismiss", new DismissUpdateRequest(version));
+
+    // ---- integración de funcionalidades CyberPlanet ----
+    public Task<List<StoreOrderDto>> StoreOrdersAsync(StoreOrderStatus? status = null)
+        => GetAsync<List<StoreOrderDto>>($"/api/admin/store/orders{(status is StoreOrderStatus s ? $"?status={s}" : string.Empty)}");
+
+    public Task<StoreOrderDto> ApproveStoreOrderAsync(long id)
+        => PostAsync<StoreOrderDto>($"/api/admin/store/orders/{id}/approve", new { });
+
+    public Task<StoreOrderDto> RejectStoreOrderAsync(long id, string? reason)
+        => PostAsync<StoreOrderDto>($"/api/admin/store/orders/{id}/reject", new StoreOrderDecisionRequest(reason));
+
+    public Task<LoyaltySummaryDto> LoyaltyAsync(int customerId) => GetAsync<LoyaltySummaryDto>($"/api/admin/loyalty/{customerId}");
+    public Task<List<LoyaltyLedgerDto>> LoyaltyHistoryAsync(int customerId)
+        => GetAsync<List<LoyaltyLedgerDto>>($"/api/admin/loyalty/{customerId}/history");
+
+    public Task<LoyaltyLedgerDto> AdjustLoyaltyAsync(SaveLoyaltyAdjustmentRequest req)
+        => PostAsync<LoyaltyLedgerDto>("/api/admin/loyalty/adjust", req);
+
+    public Task<List<PinCardDto>> PinCardsAsync(PinCardStatus? status = null)
+        => GetAsync<List<PinCardDto>>($"/api/admin/pincards{(status is PinCardStatus s ? $"?status={s}" : string.Empty)}");
+
+    public Task<GeneratedCodesDto> GeneratePinCardsAsync(GeneratePinCardsRequest req)
+        => PostAsync<GeneratedCodesDto>("/api/admin/pincards", req);
+
+    public Task DisablePinCardAsync(int id) => DeleteAsync($"/api/admin/pincards/{id}");
+
+    public Task<List<HotspotProfileDto>> HotspotProfilesAsync()
+        => GetAsync<List<HotspotProfileDto>>("/api/admin/hotspot/profiles");
+
+    public Task<HotspotProfileDto> SaveHotspotProfileAsync(int? id, SaveHotspotProfileRequest req)
+        => id is int pid
+            ? PutAsync<HotspotProfileDto>($"/api/admin/hotspot/profiles/{pid}", req)
+            : PostAsync<HotspotProfileDto>("/api/admin/hotspot/profiles", req);
+
+    public Task<GeneratedCodesDto> GenerateHotspotVouchersAsync(GenerateHotspotVouchersRequest req)
+        => PostAsync<GeneratedCodesDto>("/api/admin/hotspot/vouchers", req);
+
+    public Task<List<HotspotVoucherDto>> HotspotVouchersAsync(PinCardStatus? status = null)
+        => GetAsync<List<HotspotVoucherDto>>($"/api/admin/hotspot/vouchers{(status is PinCardStatus s ? $"?status={s}" : string.Empty)}");
+
+    public Task<List<HotspotSessionDto>> HotspotSessionsAsync(bool activeOnly = false)
+        => GetAsync<List<HotspotSessionDto>>($"/api/admin/hotspot/sessions?activeOnly={activeOnly.ToString().ToLower()}");
+
+    public Task EndHotspotSessionAsync(int id, HotspotSessionStatus status)
+        => PostAsync($"/api/admin/hotspot/sessions/{id}/end?status={status}", new { });
+
+    public Task<List<PrintJobDto>> PrintJobsAsync(PrintJobStatus? status = null)
+        => GetAsync<List<PrintJobDto>>($"/api/admin/print{(status is PrintJobStatus s ? $"?status={s}" : string.Empty)}");
+
+    public Task<PrintJobDto> DecidePrintJobAsync(int id, bool approve, string? reason)
+        => PostAsync<PrintJobDto>($"/api/admin/print/{id}/{(approve ? "approve" : "reject")}",
+            new PrintDecisionRequest(reason));
+
+    public Task<WebFilterImportResult> ImportWebFilterAsync(ImportWebFilterRequest req)
+        => PostAsync<WebFilterImportResult>("/api/webfilter/import", req);
 }
 
 public static class AppPaths

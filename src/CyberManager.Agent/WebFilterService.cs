@@ -38,8 +38,10 @@ public sealed class WebFilterService : IDisposable
     /// <summary>Escribe las reglas de dominio en el archivo hosts de Windows.</summary>
     private void ApplyHosts(List<WebFilterRuleDto> rules)
     {
+        // Las reglas con horario no se escriben en hosts: ese archivo no puede
+        // activarlas/desactivarlas por franja. El proxy local las evalúa en cada petición.
         var domains = rules
-            .Where(r => r.Kind == WebFilterRuleKind.Domain)
+            .Where(r => r.Kind == WebFilterRuleKind.Domain && string.IsNullOrWhiteSpace(r.Schedule))
             .Select(r => Normalize(r.Pattern))
             .Where(d => d.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -234,7 +236,7 @@ public sealed class WebFilterService : IDisposable
 
         foreach (var rule in rules)
         {
-            if (!rule.Active) continue;
+            if (!rule.Active || !IsRuleActiveNow(rule)) continue;
             var pattern = Normalize(rule.Pattern);
             if (pattern.Length == 0) continue;
 
@@ -251,6 +253,25 @@ public sealed class WebFilterService : IDisposable
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Evalúa la franja local HH:mm-HH:mm. Si no hay horario o no se puede interpretar,
+    /// la regla se considera siempre activa para no dejarla inoperativa por un typo.
+    /// </summary>
+    private static bool IsRuleActiveNow(WebFilterRuleDto rule)
+    {
+        if (string.IsNullOrWhiteSpace(rule.Schedule)) return true;
+        var parts = rule.Schedule.Split('-', 2);
+        if (parts.Length != 2
+            || !TimeSpan.TryParse(parts[0].Trim(), out var start)
+            || !TimeSpan.TryParse(parts[1].Trim(), out var end))
+            return true;
+
+        var now = DateTime.Now.TimeOfDay;
+        return start <= end
+            ? now >= start && now <= end
+            : now >= start || now <= end;
     }
 
     private static async Task ForwardHttpAsync(NetworkStream client, string method, Uri uri,

@@ -296,7 +296,8 @@ public sealed class StartSessionDialog : FormDialog
             new Option<PaymentMethod>(PaymentMethod.CashUsd, "Efectivo en dólares"),
             new Option<PaymentMethod>(PaymentMethod.Card, "Punto de venta / tarjeta"),
             new Option<PaymentMethod>(PaymentMethod.Transfer, "Transferencia"),
-            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil")
+            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil"),
+            new Option<PaymentMethod>(PaymentMethod.Biopago, "Biopago")
         });
 
         AddNote("Los consumos que pida el cliente desde su pantalla se cargan a la sesión y se cobran al cerrarla.");
@@ -428,7 +429,8 @@ public sealed class StopSessionDialog : FormDialog
             new(PaymentMethod.CashUsd, "Efectivo en dólares"),
             new(PaymentMethod.Card, "Punto de venta / tarjeta"),
             new(PaymentMethod.Transfer, "Transferencia"),
-            new(PaymentMethod.PagoMovil, "Pago Móvil")
+            new(PaymentMethod.PagoMovil, "Pago Móvil"),
+            new(PaymentMethod.Biopago, "Biopago")
         };
         if (session.CustomerId is not null)
             methods.Add(new Option<PaymentMethod>(PaymentMethod.CustomerBalance, "Cargar al saldo del cliente"));
@@ -550,7 +552,8 @@ public sealed class ExtendSessionDialog : FormDialog
             new Option<PaymentMethod>(PaymentMethod.CashUsd, "Efectivo en dólares"),
             new Option<PaymentMethod>(PaymentMethod.Card, "Punto de venta / tarjeta"),
             new Option<PaymentMethod>(PaymentMethod.Transfer, "Transferencia"),
-            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil")
+            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil"),
+            new Option<PaymentMethod>(PaymentMethod.Biopago, "Biopago")
         });
 
         AddNote($"Valor estimado: $ {session.RatePerHour * 30 / 60m:N2} por 30 minutos a $ {session.RatePerHour:N2}/h.");

@@ -60,6 +60,7 @@ proyecto desde el código fuente siguiendo la sección [Compilación](#compilaci
 - [Galería de fondos de pantalla](#galería-de-fondos-de-pantalla)
 - [Videos promocionales](#videos-promocionales)
 - [Control remoto, Wake on LAN y NetFiltroWeb](#control-remoto-wake-on-lan-y-netfiltroweb)
+- [Portales e integraciones (CyberPlanet)](#portales-e-integraciones-cyberplanet)
 - [Respaldo de tiempos del cliente](#respaldo-de-tiempos-del-cliente)
 - [Scripts incluidos](#scripts-incluidos)
 - [Sincronización automática con GitHub](#sincronización-automática-con-github)
@@ -203,7 +204,7 @@ proyecto desde el código fuente siguiendo la sección [Compilación](#compilaci
 - Apertura y cierre de caja con fondo, arqueo, esperado, contado y diferencia.
 - Ventas de productos, tiempo y consumos de sesión.
 - Formas de pago: efectivo en bolívares, efectivo en dólares, tarjeta, transferencia,
-  **Pago Móvil**, saldo del cliente, mixto y pendiente (cargado a la sesión).
+  **Pago Móvil**, **Biopago**, saldo del cliente, mixto y pendiente (cargado a la sesión).
 - Descuentos, devoluciones y gastos de caja.
 - **Facturas de 80 mm** para ventas y **cierre diario configurable** (ticket 80 mm, A4 o Carta),
   con impresión automática opcional, copias y **dos impresoras configurables**: una para las
@@ -743,7 +744,9 @@ tiempo; todas comparten la misma base de datos y cada PC abre y cierra su propio
 - **Formas de pago y moneda del monto recibido**:
   - `Cash`: el monto recibido y el cambio se expresan en **Bs**.
   - `CashUsd`: el monto recibido y el cambio se expresan en **USD**.
-  - `Card`, `Transfer`, `CustomerBalance`: se cobra el total exacto.
+  - `Card`, `Transfer`, `PagoMovil`, `Biopago`, `CustomerBalance`: se cobra el total exacto.
+  - `PagoMovil` y `Biopago` son cobros electrónicos en bolívares: no aumentan el efectivo esperado
+    en caja. El cierre muestra `Biopago` en una línea propia.
   - `Mixed`: combina efectivo y otra forma de pago.
   - `Pending`: no cobra ahora; queda cargado a la sesión del equipo y se cobra al cerrarla.
 - **Recargas de saldo** y **pagos con saldo del cliente** se registran en USD.
@@ -1387,6 +1390,96 @@ aviso cuando queda poco; al pulsarlo se restaura la barra completa. En
 
 Los cambios se aplican en la siguiente actualización de estado, sin reiniciar los equipos. La
 ventana es flotante, siempre visible y no roba el foco al usuario.
+
+---
+
+## Portales e integraciones (CyberPlanet)
+
+Las funciones que faltaban en CyberPlanet TenaxSoft 6.5 se incorporaron **dentro de CyberManager**,
+sin crear sistemas paralelos: el catálogo sigue siendo `Product`, las facturas se generan con
+`SaleService`, los clientes son `Customer` y el tiempo sigue en `Session`. No se copió ningún
+archivo ni credencial de `CSservidor.exe`.
+
+### Portales web
+
+El servidor publica archivos estáticos desde `wwwroot` en el mismo puerto 5080:
+
+| Ruta | Contenido |
+| --- | --- |
+| `/` | Página de acceso a ambos portales. |
+| `/store` | Tienda del cliente: catálogo, carrito, puntos, canje de PIN y pedidos. |
+| `/hotspot` | Portal cautivo: canje de voucher Wi-Fi y cuenta regresiva de la sesión. |
+
+Abra `http://IP-DEL-SERVIDOR:5080/store` desde la red local. La tienda usa las credenciales
+**prepagas** del cliente (usuario y contraseña configurados en *Clientes y saldos*), no las de la
+consola; el inicio de sesión emite un JWT de corta duración con rol `Customer`, independiente del
+token de administrador.
+
+### Activación
+
+Los módulos nuevos están **desactivados por defecto**. En la consola, abra
+*Integraciones → Configuración* y marque los que desee, o envíe `PUT /api/settings` con rol
+`Admin`:
+
+| Clave | Valor por defecto | Efecto |
+| --- | --- | --- |
+| `StoreEnabled` | `false` | Permite iniciar sesión en la tienda web. |
+| `HotspotEnabled` | `false` | Permite generar vouchers e iniciar sesiones Wi-Fi. |
+| `PrintApprovalEnabled` | `false` | Pone en revisión los trabajos enviados por las estaciones. |
+| `PointsPerUsd` | `100` | Puntos que equivalen a 1 USD. |
+| `LoyaltyEarnPercent` | `2` | Porcentaje de cada venta que se devuelve en puntos. |
+
+### Tienda web y pedidos
+
+El cliente arma un carrito, puede aplicar puntos y envía un pedido; este queda como `Pending` y
+**no factura nada** hasta que la consola lo aprueba en *Integraciones → Tienda web*. Al aprobar,
+`StoreService` descuenta los puntos y crea la venta con `SaleService`, con sus existencias, su
+número de factura y su impacto en caja. Por eso la aprobación requiere **caja abierta** y tasa del
+día, igual que cualquier venta del POS. Rechazar pide un motivo opcional y el cliente puede
+cancelar sus propios pedidos pendientes desde el portal.
+
+### Puntos y tarjetas PIN
+
+- El saldo se guarda en `Customer.LoyaltyPoints`, pero la fuente de verdad es el ledger inmutable
+  `LoyaltyLedgerEntry`: cobros, canjes, ajustes manuales y devoluciones. Los puntos se otorgan al
+  cobrar una venta y se revierten al anularla.
+- En *Clientes y saldos* se ve el saldo de puntos y hay un botón **Ajustar puntos**, que siempre
+  pide un motivo. En *Productos* se puede fijar el precio en puntos y una etiqueta promocional.
+- Las tarjetas prepagas se generan en *Integraciones → Tarjetas PIN*. Los códigos se muestran una
+  sola vez y se guardan con hash PBKDF2 (`PasswordHasher`), nunca en texto plano. Al canjearlos
+  desde la tienda, el saldo y los minutos pasan a la cuenta prepaga del cliente. Si se asocia un
+  producto, la generación controla su stock.
+
+### Hotspot Wi-Fi
+
+En *Integraciones → Hotspot* se definen perfiles (minutos, velocidad) y se generan vouchers con
+vigencia opcional; los códigos también se hashean y solo se muestran al generarlos. El portal
+cautivo canjea el código, identifica el equipo por MAC y abre una sesión con tiempo controlado;
+el navegador muestra la cuenta regresiva y permite finalizarla. El servicio mantiene la sesión,
+la expira automáticamente y publica los cambios por SignalR. La capa de red está preparada para
+conectarse a RADIUS (NPS, FreeRADIUS, MikroTik, UniFi) sin controladores de kernel; **esa conexión
+aún no está configurada**, por ahora el portal gestiona el alta y el tiempo de la sesión, pero
+**no bloquea el tráfico del dispositivo** ni aplica el límite de velocidad. La comparación con el
+módulo «Control de zona WiFi» de CyberPlanet y la propuesta por fases están en
+[`docs/ANALISIS-ZONAS-WIFI.md`](docs/ANALISIS-ZONAS-WIFI.md).
+
+### Impresión controlada y filtrado
+
+- Con `PrintApprovalEnabled`, las estaciones envían archivos (máximo 20 MB) a
+  `POST /api/station/print`. El trabajo queda `Pending` y el archivo solo se puede descargar desde
+  *Integraciones → Impresión* después de aprobarlo; rechazarlo pide un motivo.
+- `POST /api/webfilter/import` agrega reglas de NetFiltroWeb con categoría y horario `HH:mm-HH:mm`,
+  sin duplicar dominios. Los horarios los aplica el proxy local del agente en cada petición; las
+  reglas con horario no se escriben en `hosts`, porque ese archivo no puede activarlas por franja.
+
+### Endpoints nuevos
+
+Portal: `/api/store/login|me|catalog|orders|pin/redeem|loyalty` y
+`/api/hotspot/login|logout|profiles`.
+Consola (rol `Admin`): `/api/admin/store/orders`, `/api/admin/loyalty/*`,
+`/api/admin/pincards/*`, `/api/admin/hotspot/*`, `/api/admin/print/*`, `/api/webfilter/import`
+y `POST /api/station/print` (token de equipo). Los eventos de tienda, puntos, hotspot e impresión
+se publican en `/hubs/admin` para refrescar la consola sin recargar.
 
 ---
 

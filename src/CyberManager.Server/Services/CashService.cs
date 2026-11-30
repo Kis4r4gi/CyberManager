@@ -206,6 +206,8 @@ public class CashService
                             + Sum(CashMovementType.TimeSale, PaymentMethod.Transfer)
                             + Sum(CashMovementType.Sale, PaymentMethod.PagoMovil)
                             + Sum(CashMovementType.TimeSale, PaymentMethod.PagoMovil);
+        var salesBiopago = Sum(CashMovementType.Sale, PaymentMethod.Biopago)
+                           + Sum(CashMovementType.TimeSale, PaymentMethod.Biopago);
         var deposits = Sum(CashMovementType.Deposit);
         var withdrawals = -Sum(CashMovementType.Withdrawal);
         var expenses = -Sum(CashMovementType.Expense);
@@ -217,7 +219,7 @@ public class CashService
 
         return new CashSessionDto(cs.Id, cs.OpenedByUserId, openerName, cs.Terminal, cs.OpenedUtc, cs.ClosedUtc,
             cs.OpeningAmount, cs.OpeningExchangeRate, cs.ClosingExchangeRate,
-            salesCash, salesCashUsd, salesCard, salesTransfer, deposits, withdrawals, expenses, refunds, expected,
+            salesCash, salesCashUsd, salesCard, salesTransfer, salesBiopago, deposits, withdrawals, expenses, refunds, expected,
             cs.ClosingAmount, cs.Difference, cs.IsOpen, cs.Notes,
             movements.OrderBy(m => m.CreatedUtc).Select(m => new CashMovementDto(
                 m.Id, m.Type, m.PaymentMethod, m.Amount, m.AmountVes, m.Description, m.CreatedUtc)).ToList());

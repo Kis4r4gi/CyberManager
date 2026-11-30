@@ -278,6 +278,7 @@ public sealed class PosView : UserControl, IRefreshable
             new(PaymentMethod.Card, "Punto de venta"),
             new(PaymentMethod.Transfer, "Transferencia"),
             new(PaymentMethod.PagoMovil, "Pago Móvil"),
+            new(PaymentMethod.Biopago, "Biopago"),
             new(PaymentMethod.CustomerBalance, "Saldo del cliente")
         };
         _methodBox.DisplayMemberPath = nameof(Option<object>.DisplayText);

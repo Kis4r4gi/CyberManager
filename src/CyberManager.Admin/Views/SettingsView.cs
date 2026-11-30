@@ -109,6 +109,8 @@ public sealed class SettingsView : UserControl, IRefreshable
         _webFilterGrid = Kit.Table(
             Kit.Col("Sitio o palabra", nameof(WebFilterRow.Pattern), 250),
             Kit.Col("Tipo", nameof(WebFilterRow.Kind), 130),
+            Kit.Col("Categoría", nameof(WebFilterRow.Category), 140),
+            Kit.Col("Horario", nameof(WebFilterRow.Schedule), 120),
             Kit.Col("Estado", nameof(WebFilterRow.Status), 100),
             Kit.Col("Notas", nameof(WebFilterRow.Notes)));
 
@@ -2086,6 +2088,8 @@ public sealed class WebFilterRow
         Source = rule;
         Pattern = rule.Pattern;
         Kind = rule.Kind == WebFilterRuleKind.Domain ? "Sitio / dominio" : "Palabra clave";
+        Category = string.IsNullOrWhiteSpace(rule.Category) ? "—" : rule.Category!;
+        Schedule = string.IsNullOrWhiteSpace(rule.Schedule) ? "Siempre" : rule.Schedule!;
         Status = rule.Active ? "Activa" : "Inactiva";
         Notes = string.IsNullOrWhiteSpace(rule.Notes) ? "—" : rule.Notes!;
     }
@@ -2093,6 +2097,8 @@ public sealed class WebFilterRow
     public WebFilterRuleDto Source { get; }
     public string Pattern { get; }
     public string Kind { get; }
+    public string Category { get; }
+    public string Schedule { get; }
     public string Status { get; }
     public string Notes { get; }
 }
@@ -2101,6 +2107,8 @@ public sealed class WebFilterRuleDialog : FormDialog
 {
     private readonly TextBox _pattern;
     private readonly ComboBox _kindBox;
+    private readonly TextBox _category;
+    private readonly TextBox _schedule;
     private readonly TextBox _notes;
     private readonly CheckBox _active;
 
@@ -2119,6 +2127,9 @@ public sealed class WebFilterRuleDialog : FormDialog
         };
         _kindBox = AddCombo("Tipo de regla", options);
         _kindBox.SelectedItem = options.First(o => o.Value == (rule?.Kind ?? WebFilterRuleKind.Domain));
+        _category = Add(new TextBox { Text = rule?.Category ?? string.Empty }, "Categoría (ej. Juegos, VPN)");
+        _schedule = Add(new TextBox { Text = rule?.Schedule ?? string.Empty },
+            "Horario HH:mm-HH:mm (vacío = siempre)");
 
         _notes = Add(new TextBox { Text = rule?.Notes ?? string.Empty }, "Notas (opcional)");
         _active = AddCheck("Regla activa", rule?.Active ?? true);
@@ -2134,7 +2145,9 @@ public sealed class WebFilterRuleDialog : FormDialog
             _pattern.Text.Trim(),
             kind,
             _active.IsChecked == true,
-            string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim());
+            string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim(),
+            string.IsNullOrWhiteSpace(_category.Text) ? null : _category.Text.Trim(),
+            string.IsNullOrWhiteSpace(_schedule.Text) ? null : _schedule.Text.Trim());
 
         base.OnAccept();
     }

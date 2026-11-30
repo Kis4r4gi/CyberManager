@@ -11,14 +11,16 @@ public class SaleService
     private readonly ExchangeRateService _rates;
     private readonly CashService _cash;
     private readonly StockService _stock;
+    private readonly LoyaltyService _loyalty;
 
     public SaleService(Data.AppDbContext db, ExchangeRateService rates,
-        CashService cash, StockService stock)
+        CashService cash, StockService stock, LoyaltyService loyalty)
     {
         _db = db;
         _rates = rates;
         _cash = cash;
         _stock = stock;
+        _loyalty = loyalty;
     }
 
     public async Task<SaleDto> CreateAsync(CreateSaleRequest req, int? userId)
@@ -105,7 +107,7 @@ public class SaleService
 
         var paid = req.PaidAmount;
         if (req.Method is PaymentMethod.Card or PaymentMethod.Transfer or PaymentMethod.PagoMovil
-            or PaymentMethod.CustomerBalance)
+            or PaymentMethod.Biopago or PaymentMethod.CustomerBalance)
             paid = due;
         if (paid <= 0) paid = due;
         var change = Math.Max(0, Math.Round(paid - due, 2, MidpointRounding.AwayFromZero));
@@ -217,13 +219,20 @@ public class SaleService
             await _db.SaveChangesAsync();
         }
         else if ((req.Method is PaymentMethod.Cash or PaymentMethod.CashUsd
-                 or PaymentMethod.Card or PaymentMethod.Transfer or PaymentMethod.PagoMovil) && cash is not null)
+                 or PaymentMethod.Card or PaymentMethod.Transfer or PaymentMethod.PagoMovil
+                 or PaymentMethod.Biopago) && cash is not null)
         {
             await _cash.AddMovementAsync(cash.Id, CashMovementType.Sale, req.Method, grandTotal,
                 $"Venta {sale.Number}", userId, sale.Id, rate: rate);
         }
 
         await tx.CommitAsync();
+
+        // Las ventas pagan puntos de fidelización al cliente registrado. El ledger
+        // usa el número de venta como idempotencia para no duplicar premios.
+        if (customer is not null)
+            await _loyalty.EarnFromSaleAsync(customer.Id, grandTotal, sale.Number);
+
         return await ToDtoAsync(sale.Id);
     }
 
@@ -261,7 +270,8 @@ public class SaleService
             });
         }
         else if (sale.PaymentMethod is PaymentMethod.Cash or PaymentMethod.CashUsd
-                 or PaymentMethod.Card or PaymentMethod.Transfer or PaymentMethod.PagoMovil)
+                 or PaymentMethod.Card or PaymentMethod.Transfer or PaymentMethod.PagoMovil
+                 or PaymentMethod.Biopago)
         {
             // La devolución se registra en la caja donde se hizo la venta, si sigue abierta;
             // si no, en la caja del terminal que anula.
@@ -278,6 +288,9 @@ public class SaleService
         sale.CancelledUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
+
+        if (sale.CustomerId is int cancelledCustomerId)
+            await _loyalty.RefundSaleAsync(cancelledCustomerId, sale.Number);
 
         return await ToDtoAsync(sale.Id);
     }

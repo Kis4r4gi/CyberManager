@@ -50,6 +50,27 @@ public class RealtimeService
             new RealtimeEvent("WebFilterChanged", "Lista de NetFiltroWeb actualizada", playlist));
     }
 
+    /// <summary>Avisa a la consola y a la estación de un cambio en los pedidos de la tienda.</summary>
+    public async Task StoreOrderChangedAsync(StoreOrderDto order)
+    {
+        await _admin.Clients.All.SendAsync("Event",
+            new RealtimeEvent("StoreOrderChanged", $"Pedido {order.Number}: {order.Status}", order));
+        if (order.StationId is int stationId)
+            await _station.Clients.Group($"station-{stationId}").SendAsync("StoreOrderChanged", order);
+    }
+
+    /// <summary>Avisa de un cambio en las sesiones o vouchers del hotspot.</summary>
+    public Task HotspotSessionChangedAsync(object payload)
+        => BroadcastEventAsync("HotspotChanged", "Estado del Wi-Fi actualizado", payload);
+
+    /// <summary>Avisa de un cambio en la cola de impresión.</summary>
+    public Task PrintJobChangedAsync(PrintJobDto job)
+        => BroadcastEventAsync("PrintJobChanged", $"Impresión #{job.Id}: {job.Status}", job);
+
+    /// <summary>Avisa de un movimiento de puntos del cliente.</summary>
+    public Task LoyaltyChangedAsync(int customerId, int balance)
+        => BroadcastEventAsync("LoyaltyChanged", $"Puntos actualizados: {balance}", customerId);
+
     /// <summary>Reenvía un evento de mouse o teclado a la estación seleccionada.</summary>
     public Task SendRemoteInputAsync(int stationId, RemoteInputEvent input)
         => _station.Clients.Group($"station-{stationId}").SendAsync("RemoteInput", input);

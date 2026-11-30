@@ -306,7 +306,8 @@ public sealed class SupplierPaymentDialog : FormDialog
             new Option<PaymentMethod>(PaymentMethod.CashUsd, "Efectivo en dólares"),
             new Option<PaymentMethod>(PaymentMethod.Card, "Punto de venta / tarjeta"),
             new Option<PaymentMethod>(PaymentMethod.Transfer, "Transferencia"),
-            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil")
+            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil"),
+            new Option<PaymentMethod>(PaymentMethod.Biopago, "Biopago")
         });
 
         _referenceBox = Add(new TextBox(), "Referencia (opcional)");

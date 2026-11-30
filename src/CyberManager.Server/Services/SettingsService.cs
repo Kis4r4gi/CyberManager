@@ -70,6 +70,15 @@ public static class SettingsKeys
     public const string WebFilterProxyEnabled = "WebFilterProxyEnabled";
     /// <summary>Puerto del proxy local de NetFiltroWeb.</summary>
     public const string WebFilterProxyPort = "WebFilterProxyPort";
+
+    // ---- Integración CyberPlanet (desactivada hasta configurarla) ----
+    public const string StoreEnabled = "StoreEnabled";
+    public const string HotspotEnabled = "HotspotEnabled";
+    public const string PrintApprovalEnabled = "PrintApprovalEnabled";
+    /// <summary>Puntos necesarios para equivaler a 1 USD.</summary>
+    public const string PointsPerUsd = "PointsPerUsd";
+    /// <summary>Porcentaje de la venta que se devuelve en puntos (ej. 2 = 2%).</summary>
+    public const string LoyaltyEarnPercent = "LoyaltyEarnPercent";
 }
 
 public class SettingsService

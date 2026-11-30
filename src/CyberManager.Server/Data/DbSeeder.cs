@@ -97,6 +97,135 @@ public static class DbSeeder
                 ON "DeletedStationIdentities" ("MacAddress");
             CREATE INDEX IF NOT EXISTS "IX_DeletedStationIdentities_IpAddress"
                 ON "DeletedStationIdentities" ("IpAddress");
+
+            -- Integración CyberPlanet: tablas nuevas
+            CREATE TABLE IF NOT EXISTS "LoyaltyLedger" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_LoyaltyLedger" PRIMARY KEY AUTOINCREMENT,
+                "CustomerId" INTEGER NOT NULL,
+                "Type" INTEGER NOT NULL,
+                "Points" INTEGER NOT NULL,
+                "BalanceAfter" INTEGER NOT NULL,
+                "Reference" TEXT NULL,
+                "Description" TEXT NOT NULL,
+                "CreatedUtc" TEXT NOT NULL,
+                CONSTRAINT "FK_LoyaltyLedger_Customers_CustomerId"
+                    FOREIGN KEY ("CustomerId") REFERENCES "Customers" ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_LoyaltyLedger_CustomerId" ON "LoyaltyLedger" ("CustomerId");
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_LoyaltyLedger_Reference" ON "LoyaltyLedger" ("Reference");
+
+            CREATE TABLE IF NOT EXISTS "PinCards" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_PinCards" PRIMARY KEY AUTOINCREMENT,
+                "Label" TEXT NOT NULL,
+                "CodeHash" TEXT NOT NULL,
+                "CodeSalt" TEXT NOT NULL,
+                "Last4" TEXT NULL,
+                "Minutes" INTEGER NOT NULL,
+                "CreditUsd" TEXT NOT NULL,
+                "ProductId" INTEGER NULL,
+                "Status" INTEGER NOT NULL,
+                "CustomerId" INTEGER NULL,
+                "ActivatedUtc" TEXT NULL,
+                "RedeemedUtc" TEXT NULL,
+                "CreatedUtc" TEXT NOT NULL,
+                CONSTRAINT "FK_PinCards_Products_ProductId"
+                    FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE SET NULL,
+                CONSTRAINT "FK_PinCards_Customers_CustomerId"
+                    FOREIGN KEY ("CustomerId") REFERENCES "Customers" ("Id") ON DELETE SET NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_PinCards_Status" ON "PinCards" ("Status");
+
+            CREATE TABLE IF NOT EXISTS "StoreOrders" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_StoreOrders" PRIMARY KEY AUTOINCREMENT,
+                "Number" TEXT NOT NULL,
+                "CustomerId" INTEGER NULL,
+                "StationId" INTEGER NULL,
+                "SessionId" INTEGER NULL,
+                "ItemsJson" TEXT NOT NULL,
+                "Subtotal" TEXT NOT NULL,
+                "Discount" TEXT NOT NULL,
+                "Tax" TEXT NOT NULL,
+                "Total" TEXT NOT NULL,
+                "PointsUsed" INTEGER NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "RejectionReason" TEXT NULL,
+                "SaleId" INTEGER NULL,
+                "ResolvedByUserId" INTEGER NULL,
+                "CreatedUtc" TEXT NOT NULL,
+                "ResolvedUtc" TEXT NULL,
+                CONSTRAINT "FK_StoreOrders_Customers_CustomerId"
+                    FOREIGN KEY ("CustomerId") REFERENCES "Customers" ("Id") ON DELETE SET NULL,
+                CONSTRAINT "FK_StoreOrders_Stations_StationId"
+                    FOREIGN KEY ("StationId") REFERENCES "Stations" ("Id") ON DELETE SET NULL,
+                CONSTRAINT "FK_StoreOrders_Sales_SaleId"
+                    FOREIGN KEY ("SaleId") REFERENCES "Sales" ("Id") ON DELETE SET NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_StoreOrders_Number" ON "StoreOrders" ("Number");
+            CREATE INDEX IF NOT EXISTS "IX_StoreOrders_Status" ON "StoreOrders" ("Status");
+
+            CREATE TABLE IF NOT EXISTS "HotspotProfiles" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_HotspotProfiles" PRIMARY KEY AUTOINCREMENT,
+                "Name" TEXT NOT NULL,
+                "Minutes" INTEGER NOT NULL,
+                "SpeedLimitKbps" INTEGER NULL,
+                "Active" INTEGER NOT NULL,
+                "CreatedUtc" TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS "HotspotVouchers" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_HotspotVouchers" PRIMARY KEY AUTOINCREMENT,
+                "Label" TEXT NOT NULL,
+                "CodeHash" TEXT NOT NULL,
+                "CodeSalt" TEXT NOT NULL,
+                "Last4" TEXT NULL,
+                "ProfileId" INTEGER NOT NULL,
+                "ProductId" INTEGER NULL,
+                "CustomerId" INTEGER NULL,
+                "Status" INTEGER NOT NULL,
+                "ExpiresUtc" TEXT NULL,
+                "ActivatedUtc" TEXT NULL,
+                "CreatedUtc" TEXT NOT NULL,
+                CONSTRAINT "FK_HotspotVouchers_HotspotProfiles_ProfileId"
+                    FOREIGN KEY ("ProfileId") REFERENCES "HotspotProfiles" ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_HotspotVouchers_ProfileId" ON "HotspotVouchers" ("ProfileId");
+
+            CREATE TABLE IF NOT EXISTS "HotspotSessions" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_HotspotSessions" PRIMARY KEY AUTOINCREMENT,
+                "VoucherId" INTEGER NOT NULL,
+                "CustomerId" INTEGER NULL,
+                "MacAddress" TEXT NOT NULL,
+                "IpAddress" TEXT NULL,
+                "StartedUtc" TEXT NOT NULL,
+                "EndsUtc" TEXT NOT NULL,
+                "EndedUtc" TEXT NULL,
+                "Status" INTEGER NOT NULL,
+                CONSTRAINT "FK_HotspotSessions_HotspotVouchers_VoucherId"
+                    FOREIGN KEY ("VoucherId") REFERENCES "HotspotVouchers" ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_HotspotSessions_VoucherId" ON "HotspotSessions" ("VoucherId");
+            CREATE INDEX IF NOT EXISTS "IX_HotspotSessions_Status" ON "HotspotSessions" ("Status");
+
+            CREATE TABLE IF NOT EXISTS "PrintJobs" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_PrintJobs" PRIMARY KEY AUTOINCREMENT,
+                "StationId" INTEGER NULL,
+                "CustomerId" INTEGER NULL,
+                "FileName" TEXT NOT NULL,
+                "ContentType" TEXT NOT NULL,
+                "FilePath" TEXT NOT NULL,
+                "Pages" INTEGER NOT NULL,
+                "Copies" INTEGER NOT NULL,
+                "PrinterName" TEXT NOT NULL,
+                "Cost" TEXT NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "ApprovedByUserId" INTEGER NULL,
+                "RejectionReason" TEXT NULL,
+                "CreatedUtc" TEXT NOT NULL,
+                "ResolvedUtc" TEXT NULL,
+                CONSTRAINT "FK_PrintJobs_Stations_StationId"
+                    FOREIGN KEY ("StationId") REFERENCES "Stations" ("Id") ON DELETE SET NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_PrintJobs_Status" ON "PrintJobs" ("Status");
             """);
 
         // Columnas añadidas para el control de consolas de videojuegos.
@@ -115,6 +244,13 @@ public static class DbSeeder
         // Tipo de documento de identidad capturado al emitir facturas desde el POS.
         await AddColumnIfMissingAsync(db, "Customers", "DocumentType", "INTEGER NOT NULL DEFAULT 0");
         await AddColumnIfMissingAsync(db, "Sales", "CustomerDocumentType", "INTEGER NULL");
+
+        // Integración CyberPlanet: puntos, promociones y categorías del filtro.
+        await AddColumnIfMissingAsync(db, "Customers", "LoyaltyPoints", "INTEGER NOT NULL DEFAULT 0");
+        await AddColumnIfMissingAsync(db, "Products", "PointsPrice", "INTEGER NOT NULL DEFAULT 0");
+        await AddColumnIfMissingAsync(db, "Products", "PromoLabel", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "WebFilterRules", "Category", "TEXT NULL");
+        await AddColumnIfMissingAsync(db, "WebFilterRules", "Schedule", "TEXT NULL");
 
         // Caja por terminal: cada consola abre y cierra su propio turno. Las cajas
         // existentes quedan en PRINCIPAL para conservar el comportamiento anterior.
@@ -483,7 +619,12 @@ public static class DbSeeder
             [SettingsKeys.VncDefaultPort] = "5900",
             [SettingsKeys.WebFilterSeedVersion] = string.Empty,
             [SettingsKeys.WebFilterProxyEnabled] = "true",
-            [SettingsKeys.WebFilterProxyPort] = "8877"
+            [SettingsKeys.WebFilterProxyPort] = "8877",
+            [SettingsKeys.StoreEnabled] = "false",
+            [SettingsKeys.HotspotEnabled] = "false",
+            [SettingsKeys.PrintApprovalEnabled] = "false",
+            [SettingsKeys.PointsPerUsd] = "100",
+            [SettingsKeys.LoyaltyEarnPercent] = "2"
         };
 
         // Agrega solo las claves nuevas, sin sobrescribir la configuración existente.

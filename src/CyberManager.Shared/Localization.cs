@@ -248,6 +248,7 @@ public static class L
             ["Paquete de tiempo"] = "Time package",
             ["Sin paquete (minutos manuales)"] = "No package (manual minutes)",
             ["Pago Móvil"] = "Mobile payment",
+            ["Biopago"] = "Biopago",
 
             // ---------- Campos y etiquetas ----------
             ["Acciones"] = "Actions",

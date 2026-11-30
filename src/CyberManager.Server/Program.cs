@@ -45,7 +45,14 @@ var launchArgs = elevationArgs
     .Where(a => !Launcher.IsInternalFlag(a))
     .ToArray();
 
-var builder = WebApplication.CreateBuilder(launchArgs);
+// Los portales se publican con el ejecutable, con independencia del directorio
+// de trabajo desde el que se inicie el servidor.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = launchArgs,
+    ContentRootPath = AppContext.BaseDirectory,
+    WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot")
+});
 
 // ---------- Registro persistente (30 días por defecto) ----------
 // El servidor suele correr como tarea SYSTEM, sin ventana de consola. Los registros
@@ -70,9 +77,14 @@ builder.Services.AddScoped<BcvRateService>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<CashService>();
 builder.Services.AddScoped<StockService>();
+builder.Services.AddScoped<LoyaltyService>();
 builder.Services.AddScoped<SaleService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PrepaidService>();
+builder.Services.AddScoped<StoreService>();
+builder.Services.AddScoped<PinCardService>();
+builder.Services.AddScoped<HotspotService>();
+builder.Services.AddScoped<PrintService>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<EmailService>();
@@ -154,6 +166,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("Admin", p => p.RequireRole(nameof(UserRole.Admin)));
+    // Portal del cliente: token de corta duración emitido desde /api/store/login.
+    options.AddPolicy("Customer", p => p.RequireRole("Customer"));
 });
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -201,17 +215,26 @@ using (var scope = app.Services.CreateScope())
 
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseCors();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
 // ---------- Rutas ----------
-app.MapGet("/", () => Results.Ok(new
+app.MapGet("/", (IWebHostEnvironment env) =>
 {
-    name = "CyberManager Server",
-    version = AppInfo.Version,
-    status = "online",
-    timeUtc = DateTime.UtcNow
-})).AllowAnonymous();
+    var index = Path.Combine(env.WebRootPath ?? string.Empty, "index.html");
+    if (File.Exists(index)) return Results.File(index, "text/html; charset=utf-8");
+    return Results.Ok(new
+    {
+        name = "CyberManager Server",
+        version = AppInfo.Version,
+        status = "online",
+        timeUtc = DateTime.UtcNow
+    });
+}).AllowAnonymous();
+
+app.MapGet("/store", () => Results.Redirect("/store.html")).AllowAnonymous();
+app.MapGet("/hotspot", () => Results.Redirect("/hotspot.html")).AllowAnonymous();
 
 app.MapGet("/api/health", () =>
 {
@@ -245,6 +268,9 @@ app.MapNotificationEndpoints();
 app.MapWallpaperEndpoints();
 app.MapPromoVideoEndpoints();
 app.MapWebFilterEndpoints();
+app.MapStoreEndpoints();
+app.MapHotspotEndpoints();
+app.MapIntegrationAdminEndpoints();
 app.MapSharedNoteEndpoints();
 app.MapBackupEndpoints();
 app.MapUpdateEndpoints();

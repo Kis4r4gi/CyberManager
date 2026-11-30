@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CyberManager · Tienda</title>
+  <link rel="stylesheet" href="/portal.css" />
+</head>
+<body>
+  <main class="shell">
+    <div class="topbar">
+      <div>
+        <h1 id="businessName">Tienda web</h1>
+        <div class="small">Pedidos pendientes de aprobación en la consola.</div>
+      </div>
+      <nav>
+        <a href="/">Portales</a>
+        <a href="/hotspot">Hotspot</a>
+        <a href="#" id="logout">Salir</a>
+      </nav>
+    </div>
+
+    <div id="notice" class="notice"></div>
+
+    <section class="card" id="loginCard">
+      <h2>Ingresar a su cuenta</h2>
+      <form id="loginForm" class="row">
+        <div class="field">
+          <label for="username">Usuario</label>
+          <input id="username" name="username" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="password">Contraseña</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <button class="primary" type="submit">Ingresar</button>
+      </form>
+      <p class="small">Use la misma cuenta prepaga de la pantalla del equipo.</p>
+    </section>
+
+    <div id="app" class="hidden">
+      <section class="stats">
+        <div class="stat"><span>Saldo</span><strong id="statBalance">$0.00</strong></div>
+        <div class="stat"><span>Puntos</span><strong id="statPoints">0</strong></div>
+        <div class="stat"><span>Minutos prepago</span><strong id="statMinutes">0</strong></div>
+        <div class="stat"><span>Equivalencia</span><strong id="statRate">—</strong></div>
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <h2>Catálogo</h2>
+          <div id="products" class="products"></div>
+        </section>
+
+        <div>
+          <section class="card">
+            <h2>Carrito</h2>
+            <table>
+              <thead><tr><th>Producto</th><th>Cant.</th><th>Total</th></tr></thead>
+              <tbody id="cartBody"><tr><td colspan="3" class="muted">Agregue productos del catálogo.</td></tr></tbody>
+            </table>
+            <div class="row" style="margin-top:14px">
+              <div class="field">
+                <label for="pointsToUse">Puntos a usar</label>
+                <input id="pointsToUse" type="number" min="0" value="0" />
+              </div>
+              <button id="submitOrder" class="success">Enviar pedido</button>
+            </div>
+            <p class="small" id="cartHint"></p>
+          </section>
+
+          <section class="card">
+            <h2>Canjear tarjeta PIN</h2>
+            <form id="pinForm" class="row">
+              <div class="field">
+                <label for="pinCode">Código PIN</label>
+                <input id="pinCode" placeholder="XXXX-XXXX-XXXX" required />
+              </div>
+              <button type="submit">Canjear</button>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <section class="card">
+        <h2>Mis pedidos</h2>
+        <table>
+          <thead><tr><th>Pedido</th><th>Fecha</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+  <script src="/store.js"></script>
+</body>
+</html>

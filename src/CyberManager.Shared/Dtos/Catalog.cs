@@ -36,11 +36,12 @@ public record SaveCategoryRequest(string Name, string Color, int SortOrder, bool
 public record ProductDto(
     int Id, string Sku, string Name, int? CategoryId, string? CategoryName, string? CategoryColor,
     decimal Price, decimal Cost, decimal Stock, decimal MinStock, string Unit, bool IsService,
-    decimal TaxRate, bool Active, bool LowStock);
+    decimal TaxRate, bool Active, bool LowStock, int PointsPrice = 0, string? PromoLabel = null);
 
 public record SaveProductRequest(
     string Sku, string Name, int? CategoryId, decimal Price, decimal Cost, decimal Stock,
-    decimal MinStock, string Unit, bool IsService, decimal TaxRate, bool Active);
+    decimal MinStock, string Unit, bool IsService, decimal TaxRate, bool Active,
+    int PointsPrice = 0, string? PromoLabel = null);
 
 public record SupplierDto(int Id, string Name, string? Phone, string? Email, string? Address, string? Notes, bool Active);
 public record SaveSupplierRequest(string Name, string? Phone, string? Email, string? Address, string? Notes, bool Active);
@@ -53,7 +54,7 @@ public record CreateSupplierPaymentRequest(decimal Amount, PaymentMethod Method,
 public record CustomerDto(
     int Id, string Name, string? Phone, string? Email, string? DocumentId, string? Address, string? FiscalData,
     decimal Balance, decimal CreditLimit, bool IsMember, bool Active, string? Notes, DateTime CreatedUtc,
-    CustomerDocumentType DocumentType = CustomerDocumentType.Personal);
+    CustomerDocumentType DocumentType = CustomerDocumentType.Personal, int LoyaltyPoints = 0);
 
 public record SaveCustomerRequest(
     string Name, string? Phone, string? Email, string? DocumentId, string? Address, string? FiscalData,

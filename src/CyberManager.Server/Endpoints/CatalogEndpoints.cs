@@ -208,7 +208,8 @@ public static class CatalogEndpoints
             {
                 Sku = req.Sku, Name = req.Name, CategoryId = req.CategoryId, Price = req.Price,
                 Cost = req.Cost, Stock = req.Stock, MinStock = req.MinStock, Unit = req.Unit,
-                IsService = req.IsService, TaxRate = req.TaxRate, Active = req.Active
+                IsService = req.IsService, TaxRate = req.TaxRate, Active = req.Active,
+                PointsPrice = Math.Max(0, req.PointsPrice), PromoLabel = req.PromoLabel
             };
             db.Products.Add(p);
             await db.SaveChangesAsync();
@@ -231,6 +232,7 @@ public static class CatalogEndpoints
             p.Sku = req.Sku; p.Name = req.Name; p.CategoryId = req.CategoryId; p.Price = req.Price;
             p.Cost = req.Cost; p.MinStock = req.MinStock; p.Unit = req.Unit;
             p.IsService = req.IsService; p.TaxRate = req.TaxRate; p.Active = req.Active;
+            p.PointsPrice = Math.Max(0, req.PointsPrice); p.PromoLabel = req.PromoLabel;
             await db.SaveChangesAsync();
             return Results.Ok(Mappers.ToDto(p));
         }).RequireAuthorization("Admin");
@@ -449,7 +451,7 @@ public static class CatalogEndpoints
             var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppException.NotFound("Cliente");
 
             if (req.Method is PaymentMethod.Cash or PaymentMethod.CashUsd or PaymentMethod.Card
-                or PaymentMethod.Transfer or PaymentMethod.PagoMovil)
+                or PaymentMethod.Transfer or PaymentMethod.PagoMovil or PaymentMethod.Biopago)
             {
                 var cs = await cash.GetOpenAsync()
                          ?? throw new AppException("Debe abrir la caja para recargar saldo.", 409);

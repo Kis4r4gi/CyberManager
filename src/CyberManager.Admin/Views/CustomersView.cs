@@ -28,6 +28,7 @@ public sealed class CustomersView : UserControl, IRefreshable
             Kit.Col("Teléfono", nameof(CustomerRow.Phone), 130),
             Kit.Col("Correo", nameof(CustomerRow.Email), 190),
             Kit.Col("Saldo USD", nameof(CustomerRow.Balance), 105, "{0:N2}"),
+            Kit.Col("Puntos", nameof(CustomerRow.Points), 85),
             Kit.Col("Límite crédito", nameof(CustomerRow.CreditLimit), 110, "{0:N2}"),
             Kit.Col("Miembro", nameof(CustomerRow.Member), 90),
             Kit.Col("Estado", nameof(CustomerRow.Status), 90),
@@ -69,6 +70,7 @@ public sealed class CustomersView : UserControl, IRefreshable
             Kit.Button("Editar", "GhostButton", EditCustomer),
             Kit.Button("Recargar saldo", "SuccessButton", RechargeCustomer),
             Kit.Button("Movimientos", "BlueButton", ShowHistory),
+            Kit.Button("Ajustar puntos", "BlueButton", AdjustPoints),
             Kit.Button("Activar / desactivar", "GhostButton", ToggleActive)
         };
         // El endpoint de baja de clientes exige perfil administrador.
@@ -275,6 +277,25 @@ public sealed class CustomersView : UserControl, IRefreshable
             dialog.ShowDialog();
         }, "No se pudo cargar el historial del cliente");
     }
+
+    private void AdjustPoints()
+    {
+        if (_grid.SelectedItem is not CustomerRow row)
+        {
+            Ui.Info("Seleccione un cliente para ajustar sus puntos.");
+            return;
+        }
+
+        var dialog = new LoyaltyAdjustDialog(row.Source) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        _ = Ui.Run(async () =>
+        {
+            await App.Api.AdjustLoyaltyAsync(dialog.Result);
+            await RefreshAsync();
+            Ui.Info("Saldo de puntos actualizado.");
+        }, "No se pudieron ajustar los puntos");
+    }
 }
 
 public sealed class CustomerRow
@@ -289,6 +310,7 @@ public sealed class CustomerRow
         Phone = string.IsNullOrWhiteSpace(customer.Phone) ? "—" : customer.Phone!;
         Email = string.IsNullOrWhiteSpace(customer.Email) ? "—" : customer.Email!;
         Balance = customer.Balance;
+        Points = customer.LoyaltyPoints;
         CreditLimit = customer.CreditLimit;
         Member = customer.IsMember ? "Sí" : "No";
         Status = customer.Active ? "Activo" : "Inactivo";
@@ -301,10 +323,41 @@ public sealed class CustomerRow
     public string Phone { get; }
     public string Email { get; }
     public decimal Balance { get; }
+    public int Points { get; }
     public decimal CreditLimit { get; }
     public string Member { get; }
     public string Status { get; }
     public string Created { get; }
+}
+
+/// <summary>Ajuste manual del ledger de puntos de un cliente.</summary>
+public sealed class LoyaltyAdjustDialog : FormDialog
+{
+    private readonly int _customerId;
+    private readonly TextBox _points;
+    private readonly TextBox _reason;
+
+    public SaveLoyaltyAdjustmentRequest? Result { get; private set; }
+
+    public LoyaltyAdjustDialog(CustomerDto customer)
+        : base($"Ajustar puntos · {customer.Name}",
+            $"Saldo actual: {customer.LoyaltyPoints:N0} puntos. Use un número negativo para descontar.")
+    {
+        _customerId = customer.Id;
+        _points = Add(new TextBox { Text = "0" }, "Puntos a agregar (+ o -)");
+        _reason = Add(new TextBox { Text = string.Empty }, "Motivo del ajuste");
+    }
+
+    protected override void OnAccept()
+    {
+        if (!int.TryParse(_points.Text.Trim(), out var points) || points == 0)
+            throw new InvalidOperationException("Indique una cantidad de puntos distinta de cero.");
+        if (string.IsNullOrWhiteSpace(_reason.Text))
+            throw new InvalidOperationException("Indique el motivo del ajuste.");
+
+        Result = new SaveLoyaltyAdjustmentRequest(_customerId, points, _reason.Text.Trim());
+        base.OnAccept();
+    }
 }
 
 public sealed class CustomerDialog : FormDialog
@@ -394,7 +447,8 @@ public sealed class CustomerRechargeDialog : FormDialog
             new Option<PaymentMethod>(PaymentMethod.CashUsd, "Efectivo en dólares"),
             new Option<PaymentMethod>(PaymentMethod.Card, "Punto de venta / tarjeta"),
             new Option<PaymentMethod>(PaymentMethod.Transfer, "Transferencia"),
-            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil")
+            new Option<PaymentMethod>(PaymentMethod.PagoMovil, "Pago Móvil"),
+            new Option<PaymentMethod>(PaymentMethod.Biopago, "Biopago")
         });
         _description = Add(new TextBox(), "Descripción (opcional)");
 

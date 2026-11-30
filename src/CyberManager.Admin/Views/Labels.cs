@@ -52,6 +52,7 @@ public static class Labels
         PaymentMethod.Mixed => "Mixto",
         PaymentMethod.CashUsd => "Efectivo USD",
         PaymentMethod.PagoMovil => "Pago Móvil",
+        PaymentMethod.Biopago => "Biopago",
         PaymentMethod.Pending => "Pendiente",
         _ => method.ToString()
     });

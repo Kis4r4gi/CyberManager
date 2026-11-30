@@ -57,7 +57,7 @@ public static class StationClientEndpoints
                 .Where(r => r.Active)
                 .OrderBy(r => r.Pattern)
                 .Select(r => new WebFilterRuleDto(r.Id, r.Pattern, r.Kind, r.Active, r.Notes,
-                    r.CreatedUtc, r.UpdatedUtc))
+                    r.CreatedUtc, r.UpdatedUtc, r.Category, r.Schedule))
                 .ToListAsync();
             var proxyEnabled = await settings.GetBoolAsync(SettingsKeys.WebFilterProxyEnabled, true);
             var proxyPort = await settings.GetIntAsync(SettingsKeys.WebFilterProxyPort, 8877);

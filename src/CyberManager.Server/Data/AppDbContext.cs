@@ -44,6 +44,15 @@ public class AppDbContext : DbContext
     public DbSet<WebFilterRule> WebFilterRules => Set<WebFilterRule>();
     public DbSet<SharedNote> SharedNotes => Set<SharedNote>();
 
+    // Integración de funcionalidades inspiradas en CyberPlanet.
+    public DbSet<LoyaltyLedgerEntry> LoyaltyLedger => Set<LoyaltyLedgerEntry>();
+    public DbSet<PinCard> PinCards => Set<PinCard>();
+    public DbSet<StoreOrder> StoreOrders => Set<StoreOrder>();
+    public DbSet<HotspotProfile> HotspotProfiles => Set<HotspotProfile>();
+    public DbSet<HotspotVoucher> HotspotVouchers => Set<HotspotVoucher>();
+    public DbSet<HotspotSession> HotspotSessions => Set<HotspotSession>();
+    public DbSet<PrintJob> PrintJobs => Set<PrintJob>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -111,5 +120,16 @@ public class AppDbContext : DbContext
         b.Entity<WebFilterRule>().HasIndex(x => x.Pattern);
         b.Entity<WebFilterRule>().HasIndex(x => x.Kind);
         b.Entity<SharedNote>().HasIndex(x => x.CreatedUtc);
+
+        b.Entity<LoyaltyLedgerEntry>().HasIndex(x => x.CustomerId);
+        b.Entity<LoyaltyLedgerEntry>().HasIndex(x => x.Reference).IsUnique();
+        b.Entity<PinCard>().HasIndex(x => x.Status);
+        b.Entity<StoreOrder>().HasIndex(x => x.Number).IsUnique();
+        b.Entity<StoreOrder>().HasIndex(x => x.Status);
+        b.Entity<HotspotProfile>().HasIndex(x => x.Name);
+        b.Entity<HotspotVoucher>().HasIndex(x => x.ProfileId);
+        b.Entity<HotspotSession>().HasIndex(x => x.VoucherId);
+        b.Entity<HotspotSession>().HasIndex(x => x.Status);
+        b.Entity<PrintJob>().HasIndex(x => x.Status);
     }
 }

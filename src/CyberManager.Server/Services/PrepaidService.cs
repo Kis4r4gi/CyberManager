@@ -277,7 +277,7 @@ public class PrepaidService
         return new PrepaidFinishResultDto(ToDto(customer), refund);
     }
 
-    private async Task<Customer> AuthenticateAsync(string? username, string? password)
+    public async Task<Customer> AuthenticateAsync(string? username, string? password)
     {
         var normalized = NormalizeUsername(username);
         var key = normalized.Length > 0 ? normalized : "?";

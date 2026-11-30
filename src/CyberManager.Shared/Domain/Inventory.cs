@@ -26,6 +26,10 @@ public class Product
     public string Unit { get; set; } = "pza";
     public bool IsService { get; set; }
     public decimal TaxRate { get; set; }
+    /// <summary>Precio en puntos de fidelización. 0 = no se puede pagar con puntos.</summary>
+    public int PointsPrice { get; set; }
+    /// <summary>Etiqueta opcional de promoción mostrada en la tienda web.</summary>
+    public string? PromoLabel { get; set; }
     public bool Active { get; set; } = true;
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 }

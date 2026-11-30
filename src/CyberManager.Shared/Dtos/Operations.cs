@@ -53,7 +53,7 @@ public record CashMovementDto(long Id, CashMovementType Type, PaymentMethod Meth
 public record CashSessionDto(
     int Id, int OpenedByUserId, string? OpenedByName, string Terminal, DateTime OpenedUtc, DateTime? ClosedUtc,
     decimal OpeningAmount, decimal OpeningExchangeRate, decimal? ClosingExchangeRate,
-    decimal SalesCash, decimal SalesCashUsd, decimal SalesCard, decimal SalesTransfer,
+    decimal SalesCash, decimal SalesCashUsd, decimal SalesCard, decimal SalesTransfer, decimal SalesBiopago,
     decimal Deposits, decimal Withdrawals, decimal Expenses, decimal Refunds, decimal ExpectedAmount,
     decimal? ClosingAmount, decimal Difference, bool IsOpen, string? Notes, List<CashMovementDto> Movements);
 

@@ -22,7 +22,7 @@ public static class WebFilterEndpoints
             var rules = await db.WebFilterRules.AsNoTracking()
                 .OrderBy(r => r.Kind).ThenBy(r => r.Pattern)
                 .Select(r => new WebFilterRuleDto(r.Id, r.Pattern, r.Kind, r.Active, r.Notes,
-                    r.CreatedUtc, r.UpdatedUtc))
+                    r.CreatedUtc, r.UpdatedUtc, r.Category, r.Schedule))
                 .ToListAsync();
             return Results.Ok(rules);
         });
@@ -41,6 +41,8 @@ public static class WebFilterEndpoints
             {
                 Pattern = pattern,
                 Kind = req.Kind,
+                Category = req.Category,
+                Schedule = req.Schedule,
                 Active = req.Active,
                 Notes = req.Notes,
                 CreatedUtc = now,
@@ -66,6 +68,8 @@ public static class WebFilterEndpoints
 
             rule.Pattern = pattern;
             rule.Kind = req.Kind;
+            rule.Category = req.Category;
+            rule.Schedule = req.Schedule;
             rule.Active = req.Active;
             rule.Notes = req.Notes;
             rule.UpdatedUtc = DateTime.UtcNow;
@@ -128,7 +132,8 @@ public static class WebFilterEndpoints
     }
 
     private static WebFilterRuleDto ToDto(WebFilterRule r) =>
-        new(r.Id, r.Pattern, r.Kind, r.Active, r.Notes, r.CreatedUtc, r.UpdatedUtc);
+        new(r.Id, r.Pattern, r.Kind, r.Active, r.Notes, r.CreatedUtc, r.UpdatedUtc,
+            r.Category, r.Schedule);
 
     private static async Task NotifyChangeAsync(AppDbContext db, RealtimeService realtime,
         SettingsService settings)
@@ -136,7 +141,7 @@ public static class WebFilterEndpoints
         var rules = await db.WebFilterRules.AsNoTracking().Where(r => r.Active)
             .OrderBy(r => r.Pattern)
             .Select(r => new WebFilterRuleDto(r.Id, r.Pattern, r.Kind, r.Active, r.Notes,
-                r.CreatedUtc, r.UpdatedUtc))
+                r.CreatedUtc, r.UpdatedUtc, r.Category, r.Schedule))
             .ToListAsync();
         var proxyEnabled = await settings.GetBoolAsync(SettingsKeys.WebFilterProxyEnabled, true);
         var proxyPort = await settings.GetIntAsync(SettingsKeys.WebFilterProxyPort, 8877);
