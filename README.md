@@ -28,8 +28,10 @@ dos paquetes para Windows 10/11 (x64 y x86 en un mismo instalador):
 | Agente (reparación remota) | `CyberManager-Agente-<versión>-x64.zip` | Agente independiente para reinstalarlo desde la estación sin WinRM/RPC; conserva ID, token y URL del servidor |
 
 Ambos instaladores requieren permisos de administrador, detienen las aplicaciones en ejecución
-antes de actualizar y crean su propia entrada de desinstalación. También puedes compilar el
-proyecto desde el código fuente siguiendo la sección [Compilación](#compilación).
+antes de actualizar y crean su propia entrada de desinstalación. Por política de espacio solo se
+mantienen las **dos versiones más recientes**: las anteriores se retiran de GitHub y del local
+`artifacts`. También puedes compilar el proyecto desde el código fuente siguiendo la sección
+[Compilación](#compilación).
 
 ---
 
@@ -441,7 +443,8 @@ solo tienen sentido junto con `-SkipInstaller` para publicaciones de diagnóstic
 (reutiliza `dist\x64` y `dist\x86`), `-SkipInstaller` (solo publica), `-InstallInnoSetup` (instala
 Inno Setup con `winget` si no está disponible) y `-Clean` (elimina `bin`/`obj` al terminar). La
 publicación elimina PDB, documentación XML y recursos de idiomas no soportados para reducir el
-tamaño de los instaladores.
+tamaño de los instaladores. Al terminar, `scripts\limpiar-artifacts.ps1` deja en `artifacts` solo
+las dos versiones más recientes (servidor, estación y agente); las anteriores se eliminan.
 
 ### Actualización y desinstalación
 

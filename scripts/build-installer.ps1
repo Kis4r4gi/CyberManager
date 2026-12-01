@@ -7,7 +7,8 @@
     en el equipo destino), copia los scripts de configuración y compila dos instaladores con
     Inno Setup 6: CyberManager-Servidor y CyberManager-Estacion. Cada instalador incluye los
     payloads de dist\x64 y dist\x86 y elige automáticamente el adecuado en tiempo de
-    instalación, por lo que se mantiene la separación entre servidor y estación.
+    instalación, por lo que se mantiene la separación entre servidor y estación. Al terminar,
+    conserva solo las dos versiones más recientes en artifacts (limpiar-artifacts.ps1).
 
 .PARAMETER Version
     Versión explícita (por ejemplo 1.1.1). Si se omite, la versión menor se incrementa
@@ -445,6 +446,11 @@ else {
         if (-not (Test-Path $setup)) { throw "No se generó el instalador esperado en $setup." }
         $generated += $setup
     }
+
+    # Política de espacio: conservar solo las dos versiones locales más recientes.
+    Write-Step "Limitando los instaladores locales a las últimas 2 versiones..."
+    & (Join-Path $PSScriptRoot "limpiar-artifacts.ps1") -ArtifactsDir $artifacts -Keep 2
+    if (-not $?) { throw "Falló la limpieza de instaladores antiguos." }
 
     Write-Host ""
     Write-Host "Instaladores generados:" -ForegroundColor Green

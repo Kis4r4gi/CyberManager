@@ -16,7 +16,8 @@ arquitectura (x86/x64).
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
 arquitectura al instalar. Los instaladores **1.6.1** están generados en `dist\` y `artifacts\`
-(servidor, estación y agente x64), con release publicada en GitHub. En este equipo no hay una
+(servidor, estación y agente x64), con release publicada en GitHub. En `artifacts` y en GitHub se
+conservan solo **1.6.1 y 1.6.0**. En este equipo no hay una
 instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva la carpeta `Server` con la
 base de datos y sus respaldos, pero no los binarios ni `appsettings.json`, y no hay proceso ni tarea
 programada. La limpieza autorizada eliminó 125 carpetas de despliegues anteriores, 11 zips de agente
@@ -2610,7 +2611,14 @@ un aviso real de Banesco.
   <https://github.com/Kis4r4gi/CyberManager/releases/latest>.
 - Para publicar una versión nueva: recompilar con `scripts/build-installer.ps1`, confirmar el
   cambio de `version.props` y ejecutar
-  `gh release create v<versión> --target main artifacts/CyberManager-Servidor-<versión>.exe artifacts/CyberManager-Estacion-<versión>.exe`.
+  `gh release create v<versión> --target main artifacts/CyberManager-Servidor-<versión>.exe artifacts/CyberManager-Estacion-<versión>.exe artifacts/CyberManager-Agente-<versión>-x64.zip`.
+  Después ejecutar `pwsh -File .\scripts\limpiar-releases.ps1 -Keep 2` para retirar las releases
+  antiguas (agregue `-DeleteTags` si también deben borrarse los tags; por omisión se conservan).
+- Retención de espacio: como máximo **2 versiones** en `artifacts\` y **2 releases** en GitHub.
+  `build-installer.ps1` llama a `scripts\limpiar-artifacts.ps1` y elimina automáticamente las
+  versiones locales más antiguas; `scripts\limpiar-releases.ps1` hace lo mismo en GitHub.
+  Limpieza aplicada el 2026-11-30: 12 instaladores antiguos eliminados en `artifacts` (2,86 GB).
+  GitHub ya estaba en el límite: solo `v1.6.1` y `v1.6.0`.
 - Release actual: **v1.6.1**
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.1>) con
   `CyberManager-Servidor-1.6.1.exe` (442,3 MB), `CyberManager-Estacion-1.6.1.exe` (144 MB) y
