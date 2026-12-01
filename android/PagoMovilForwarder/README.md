@@ -24,15 +24,13 @@ El script fija `JAVA_HOME`/`ANDROID_HOME`, genera `local.properties`, ejecuta Gr
 a `artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`. Si las herramientas están en otra ruta,
 ajuste las variables `$jdk` y `$sdk` al inicio del script.
 
-La APK ya compilada se puede descargar desde
-[GitHub Releases (v1.6.1)](https://github.com/Kis4r4gi/CyberManager/releases/download/v1.6.1/CyberManager-PagoMovilForwarder-1.0.0.apk)
-y también queda en:
+La APK compilada queda en `artifacts\CyberManager-PagoMovilForwarder-1.1.0.apk` y también en:
 
 ```text
 app\build\outputs\apk\debug\app-debug.apk
 ```
 
-SHA-256 de la APK 1.0.0: `462F56EE239DAB42AECB1C7878E50189F91B90F347220E9E9B01295750C1B9B8`.
+SHA-256 de la APK 1.1.0: `7B3C5EF48B4C841FBA91FC86C5AE586243496E69EFE77C330C459C0EC7DFB2F6`.
 Está firmada con el certificado de depuración de Android (válido para uso interno); para distribuirla
 a terceros conviene generar un keystore propio y firmar un build `release`.
 
@@ -47,13 +45,28 @@ desconocidas*).
 
 ## Configuración en el móvil
 
+### Forma fácil (recomendada)
+
+1. En la consola de CyberManager (Admin), abra *Pago Móvil → Configuración*.
+2. Copie el campo **“Configuración para la APK”** (es un JSON con token, IPs locales y URL pública opcional).
+3. En la APK, toque **Importar configuración** y pegue el JSON.
+4. Toque **Guardar**.
+
+La APK usará la primera dirección disponible. Si el servidor tiene varias IPs o una dirección pública,
+puede cambiar manualmente la URL antes de guardar.
+
+### Forma manual
+
 1. Abra la app y llene:
-   - **URL del servidor**: `http://192.168.1.10:5080` (ajuste la IP).
+   - **URL del servidor**: `http://192.168.1.10:5080` (ajuste la IP mostrada en la consola).
    - **Token de ingesta**: el generado en *Pago Móvil → Configuración* de la consola (solo Admin).
    - **Paquetes de banca**: opcional. Si los deja vacíos, se revisan todas las notificaciones que
      contengan las palabras clave. Para limitar, ponga los nombres de paquete separados por coma.
    - **Palabras clave**: por defecto `pago móvil,pago movil,transferencia,abono,recibido,crédito,credito,referencia`.
 2. Toque **Guardar**.
+
+Después de configurar:
+
 3. Toque **Activar acceso a notificaciones** y active la app en los ajustes de Android.
 4. Toque **Ignorar optimizaciones de batería** si el fabricante cierra servicios en segundo plano.
 5. Toque **Probar envío**: debe responder `Prueba aceptada` y aparecer un crédito en

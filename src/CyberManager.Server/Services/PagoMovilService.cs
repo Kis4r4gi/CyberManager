@@ -1,5 +1,9 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using CyberManager.Shared;
 using CyberManager.Shared.Domain;
 using CyberManager.Shared.Dtos;
@@ -345,7 +349,7 @@ public class PagoMovilService
 
     // ---- configuración ----
 
-    public async Task<PagoMovilSettingsDto> GetSettingsAsync()
+    public async Task<PagoMovilSettingsDto> GetSettingsAsync(HttpContext? http = null)
     {
         var token = await _settings.GetAsync(SettingsKeys.PagoMovilIngestToken);
         if (string.IsNullOrWhiteSpace(token))
@@ -354,15 +358,23 @@ public class PagoMovilService
             await _settings.SetAsync(SettingsKeys.PagoMovilIngestToken, token);
         }
 
+        var localUrls = BuildLocalUrls(http);
+        var publicBase = GetPublicBase();
+        var payload = BuildPairingPayload(token, localUrls, publicBase);
+
         return new PagoMovilSettingsDto(
             await _settings.GetBoolAsync(SettingsKeys.PagoMovilEnabled, true),
             token,
             await _settings.GetDecimalAsync(SettingsKeys.PagoMovilToleranceVes, 0.01m),
             await _settings.GetIntAsync(SettingsKeys.PagoMovilWindowMinutes, 1440),
-            await _settings.GetBoolAsync(SettingsKeys.PagoMovilAutoVerify, true));
+            await _settings.GetBoolAsync(SettingsKeys.PagoMovilAutoVerify, true),
+            "/api/pagos-movil/ingest",
+            localUrls,
+            string.IsNullOrWhiteSpace(publicBase) ? null : $"{publicBase}/api/pagos-movil/ingest",
+            payload);
     }
 
-    public async Task<PagoMovilSettingsDto> SaveSettingsAsync(PagoMovilSettingsRequest req)
+    public async Task<PagoMovilSettingsDto> SaveSettingsAsync(PagoMovilSettingsRequest req, HttpContext? http = null)
     {
         var tolerance = Math.Clamp(req.ToleranceVes, 0m, 1000m);
         var window = Math.Clamp(req.WindowMinutes, 1, 7 * 24 * 60);
@@ -376,13 +388,13 @@ public class PagoMovilService
             new KeyValuePair<string, string>(SettingsKeys.PagoMovilAutoVerify, req.AutoVerify.ToString())
         });
 
-        return await GetSettingsAsync();
+        return await GetSettingsAsync(http);
     }
 
-    public async Task<PagoMovilSettingsDto> ResetTokenAsync()
+    public async Task<PagoMovilSettingsDto> ResetTokenAsync(HttpContext? http = null)
     {
         await _settings.SetAsync(SettingsKeys.PagoMovilIngestToken, NewToken());
-        return await GetSettingsAsync();
+        return await GetSettingsAsync(http);
     }
 
     public async Task<bool> ValidateIngestTokenAsync(string? token)
@@ -574,6 +586,115 @@ public class PagoMovilService
 
     private static string NewToken()
         => Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+
+    private static string GetPublicBase()
+    {
+        var raw = Environment.GetEnvironmentVariable("CYBERMANAGER_PUBLIC_URL");
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        return raw.Trim().TrimEnd('/');
+    }
+
+    private static IReadOnlyList<string> BuildLocalUrls(HttpContext? http)
+    {
+        var urls = new List<string>();
+        var port = ResolvePort(http);
+
+        foreach (var ip in GetLocalIpv4Addresses())
+            urls.Add($"http://{ip}:{port}");
+
+        var host = http?.Request.Host.Host;
+        if (!string.IsNullOrWhiteSpace(host) &&
+            !host.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
+            !host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase))
+        {
+            urls.Insert(0, $"http://{host}:{port}");
+        }
+
+        return urls
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static int ResolvePort(HttpContext? http)
+    {
+        var requestPort = http?.Request.Host.Port;
+        if (requestPort is > 0) return requestPort.Value;
+
+        var env = Environment.GetEnvironmentVariable("ASPNETCORE_URLS")
+                  ?? Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            foreach (var part in env.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (Uri.TryCreate(part, UriKind.Absolute, out var uri) && uri.Port > 0)
+                    return uri.Port;
+                if (int.TryParse(part, out var p) && p > 0) return p;
+            }
+        }
+
+        var configured = Environment.GetEnvironmentVariable("CYBERMANAGER_PORT");
+        if (int.TryParse(configured, out var cfg) && cfg > 0) return cfg;
+        return 5080;
+    }
+
+    private static IEnumerable<string> GetLocalIpv4Addresses()
+    {
+        var results = new List<(string Ip, int Score)>();
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.OperationalStatus != OperationalStatus.Up) continue;
+            if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+
+            var name = ni.Name ?? string.Empty;
+            var desc = ni.Description ?? string.Empty;
+            if (name.Contains("vEthernet", StringComparison.OrdinalIgnoreCase) ||
+                desc.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) ||
+                desc.Contains("Virtual", StringComparison.OrdinalIgnoreCase) ||
+                desc.Contains("Docker", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            IPInterfaceProperties props;
+            try { props = ni.GetIPProperties(); }
+            catch { continue; }
+
+            foreach (var addr in props.UnicastAddresses)
+            {
+                if (addr.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                var ip = addr.Address.ToString();
+                if (ip.StartsWith("169.254.", StringComparison.Ordinal)) continue;
+                if (IPAddress.IsLoopback(addr.Address)) continue;
+
+                var score = 0;
+                if (props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork &&
+                                                    !g.Address.Equals(IPAddress.Any)))
+                    score += 10;
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) score += 5;
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet) score += 4;
+                results.Add((ip, score));
+            }
+        }
+
+        return results
+            .OrderByDescending(r => r.Score)
+            .ThenBy(r => r.Ip, StringComparer.Ordinal)
+            .Select(r => r.Ip)
+            .Distinct(StringComparer.Ordinal);
+    }
+
+    private static string BuildPairingPayload(string token, IReadOnlyList<string> localUrls, string publicBase)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["type"] = "cybermanager-pagomovil",
+            ["version"] = 1,
+            ["token"] = token,
+            ["ingestPath"] = "/api/pagos-movil/ingest",
+            ["localUrls"] = localUrls,
+            ["publicBaseUrl"] = string.IsNullOrWhiteSpace(publicBase) ? null : publicBase
+        };
+        return JsonSerializer.Serialize(payload);
+    }
 
     private static string StatusText(PagoMovilChargeStatus status) => status switch
     {

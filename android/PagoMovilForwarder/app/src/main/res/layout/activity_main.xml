@@ -34,6 +34,12 @@
             android:inputType="textPassword"
             android:importantForAutofill="no" />
 
+        <Button
+            android:id="@+id/importConfig"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/button_import" />
+
         <EditText
             android:id="@+id/packages"
             android:layout_width="match_parent"

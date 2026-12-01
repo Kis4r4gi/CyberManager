@@ -1,6 +1,7 @@
 package com.cybermanager.pagomovilforwarder
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -12,6 +13,7 @@ import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var prefs: Prefs
@@ -39,6 +41,10 @@ class MainActivity : Activity() {
             save(server, token, packages, keywords, enabled)
             Toast.makeText(this, "Configuración guardada", Toast.LENGTH_SHORT).show()
             updateStatus()
+        }
+
+        findViewById<Button>(R.id.importConfig).setOnClickListener {
+            importConfig(server, token)
         }
 
         findViewById<Button>(R.id.access).setOnClickListener {
@@ -87,11 +93,69 @@ class MainActivity : Activity() {
         keywords: EditText,
         enabled: Switch
     ) {
-        prefs.serverUrl = server.text.toString()
-        prefs.token = token.text.toString()
+        prefs.serverUrl = ApiClient.normalizeBaseUrl(server.text.toString())
+        server.setText(prefs.serverUrl)
+        prefs.token = token.text.toString().trim()
         prefs.packages = packages.text.toString()
         prefs.keywords = keywords.text.toString()
         prefs.enabled = enabled.isChecked
+    }
+
+    private fun importConfig(server: EditText, token: EditText) {
+        val input = EditText(this).apply {
+            hint = "Pegue aquí el JSON copiado desde CyberManager"
+            minLines = 4
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Importar configuración")
+            .setMessage("Copie la configuración desde Pago Móvil > Configuración en la consola y péguela aquí.")
+            .setView(input)
+            .setPositiveButton("Importar") { _, _ ->
+                try {
+                    applyImportedConfig(input.text.toString(), server, token)
+                } catch (ex: Exception) {
+                    Toast.makeText(this, ex.message ?: "No se pudo importar", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun applyImportedConfig(raw: String, server: EditText, token: EditText) {
+        val text = raw.trim()
+        if (text.isEmpty()) throw IllegalArgumentException("Pegue la configuración copiada.")
+        val json = JSONObject(text)
+        val importedToken = json.optString("token").trim()
+        if (importedToken.isNotEmpty()) {
+            token.setText(importedToken)
+            prefs.token = importedToken
+        }
+
+        val candidates = mutableListOf<String>()
+        json.optString("publicBaseUrl").trim().takeIf { it.isNotEmpty() }?.let { candidates.add(it) }
+        json.optString("serverUrl").trim().takeIf { it.isNotEmpty() }?.let { candidates.add(it) }
+        val localUrls = json.optJSONArray("localUrls")
+        if (localUrls != null) {
+            for (i in 0 until localUrls.length()) {
+                localUrls.optString(i).trim().takeIf { it.isNotEmpty() }?.let { candidates.add(it) }
+            }
+        }
+
+        val chosen = candidates.firstOrNull()?.let { ApiClient.normalizeBaseUrl(it) } ?: ""
+        if (chosen.isNotEmpty()) {
+            server.setText(chosen)
+            prefs.serverUrl = chosen
+        }
+
+        if (importedToken.isEmpty() && chosen.isEmpty()) {
+            throw IllegalArgumentException("La configuración no contiene token ni direcciones del servidor.")
+        }
+
+        updateStatus()
+        val extra = if (candidates.size > 1)
+            "\nSe usó la primera dirección. Puede cambiarla manualmente si necesita otra IP."
+        else ""
+        Toast.makeText(this, "Configuración importada$extra", Toast.LENGTH_LONG).show()
     }
 
     private fun updateStatus() {

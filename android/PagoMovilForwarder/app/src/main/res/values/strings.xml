@@ -6,6 +6,7 @@
     <string name="hint_packages">Paquetes de banca (separados por coma)</string>
     <string name="hint_keywords">Palabras clave (separadas por coma)</string>
     <string name="enable_forwarding">Reenviar notificaciones</string>
+    <string name="button_import">Importar configuración</string>
     <string name="button_access">Activar acceso a notificaciones</string>
     <string name="button_battery">Ignorar optimizaciones de batería</string>
     <string name="button_save">Guardar</string>

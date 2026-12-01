@@ -89,7 +89,11 @@ public record PagoMovilSettingsDto(
     string IngestToken,
     decimal ToleranceVes,
     int WindowMinutes,
-    bool AutoVerify);
+    bool AutoVerify,
+    string IngestPath,
+    IReadOnlyList<string> LocalUrls,
+    string? PublicUrl,
+    string PairingPayload);
 
 public record PagoMovilSettingsRequest(
     bool Enabled,

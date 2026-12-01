@@ -42,7 +42,7 @@ try {
 
     $artifacts = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "artifacts"
     New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
-    $destino = Join-Path $artifacts "CyberManager-PagoMovilForwarder-1.0.0.apk"
+    $destino = Join-Path $artifacts "CyberManager-PagoMovilForwarder-1.1.0.apk"
     Copy-Item -LiteralPath $apk -Destination $destino -Force
 
     $hash = (Get-FileHash -LiteralPath $destino -Algorithm SHA256).Hash

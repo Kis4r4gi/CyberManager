@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
+import java.util.Locale
 
 /**
  * Envía el texto de la notificación al endpoint anónimo de CyberManager.
@@ -14,7 +15,7 @@ object ApiClient {
         Thread {
             var connection: HttpURLConnection? = null
             try {
-                val base = prefs.serverUrl.trimEnd('/')
+                val base = normalizeBaseUrl(prefs.serverUrl)
                 if (base.isEmpty()) {
                     onResult(false, "Falta la URL del servidor")
                     return@Thread
@@ -48,5 +49,20 @@ object ApiClient {
                 connection?.disconnect()
             }
         }.apply { name = "cybermanager-pago-movil" }.start()
+    }
+
+    fun normalizeBaseUrl(raw: String): String {
+        var value = raw.trim()
+        if (value.isEmpty()) return ""
+        if (!value.startsWith("http://", ignoreCase = true) &&
+            !value.startsWith("https://", ignoreCase = true)) {
+            value = "http://$value"
+        }
+        value = value.trimEnd('/')
+        val ingestSuffix = "/api/pagos-movil/ingest"
+        if (value.lowercase(Locale.getDefault()).endsWith(ingestSuffix)) {
+            value = value.substring(0, value.length - ingestSuffix.length)
+        }
+        return value.trimEnd('/')
     }
 }

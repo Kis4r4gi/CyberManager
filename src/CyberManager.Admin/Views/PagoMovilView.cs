@@ -56,6 +56,9 @@ public sealed class PagoMovilView : UserControl, IRefreshable
     private readonly TextBox _tolerance = new();
     private readonly TextBox _window = new();
     private readonly TextBox _token = new() { IsReadOnly = true, FontFamily = new FontFamily("Consolas") };
+    private readonly TextBox _localUrls = new() { IsReadOnly = true, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
+    private readonly TextBox _publicUrl = new() { IsReadOnly = true, FontFamily = new FontFamily("Consolas") };
+    private readonly TextBox _pairing = new() { IsReadOnly = true, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap, MinHeight = 70 };
     private readonly TextBox _sample = new() { Height = 90, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _parseResult = new() { Style = Kit.Style("Muted"), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _endpoint = new() { Style = Kit.Style("Muted"), TextWrapping = TextWrapping.Wrap };
@@ -363,6 +366,15 @@ public sealed class PagoMovilView : UserControl, IRefreshable
         panel.Children.Add(Kit.Label("Token para el reenviador de SMS o correo"));
         panel.Children.Add(tokenBox);
 
+        panel.Children.Add(Kit.Label("Direcciones locales del servidor (para la APK en WiFi)"));
+        panel.Children.Add(CopyRow(_localUrls, () => CopyText(_localUrls.Text, "Direcciones copiadas.")));
+
+        panel.Children.Add(Kit.Label("Dirección de Internet (opcional, CYBERMANAGER_PUBLIC_URL)"));
+        panel.Children.Add(CopyRow(_publicUrl, () => CopyText(_publicUrl.Text, "Dirección copiada.")));
+
+        panel.Children.Add(Kit.Label("Configuración para la APK (copiar y pegar en “Importar configuración”)"));
+        panel.Children.Add(CopyRow(_pairing, () => CopyText(_pairing.Text, "Configuración copiada."), "Copiar config"));
+
         _endpoint.Margin = new Thickness(0, 10, 0, 0);
         panel.Children.Add(Kit.Card(_endpoint, 12));
 
@@ -386,19 +398,35 @@ public sealed class PagoMovilView : UserControl, IRefreshable
         return Kit.Scroll(panel);
     }
 
-    private void CopyToken()
+    private UIElement CopyRow(TextBox box, Action copy, string label = "Copiar")
     {
-        if (string.IsNullOrWhiteSpace(_token.Text)) return;
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(box, 0);
+        row.Children.Add(box);
+        var button = Kit.Button(label, "GhostButton", copy);
+        Grid.SetColumn(button, 2);
+        row.Children.Add(button);
+        return row;
+    }
+
+    private void CopyText(string text, string okMessage)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
         try
         {
-            Clipboard.SetText(_token.Text);
-            Ui.Info("Token copiado al portapapeles.");
+            Clipboard.SetText(text);
+            Ui.Info(okMessage);
         }
         catch
         {
-            Ui.Info("No se pudo copiar. Seleccione el token y cópielo manualmente.");
+            Ui.Info("No se pudo copiar. Seleccione el texto y cópielo manualmente.");
         }
     }
+
+    private void CopyToken() => CopyText(_token.Text, "Token copiado al portapapeles.");
 
     private void ResetToken()
     {
@@ -473,10 +501,18 @@ public sealed class PagoMovilView : UserControl, IRefreshable
         _tolerance.Text = settings.ToleranceVes.ToString("0.##", CultureInfo.CurrentCulture);
         _window.Text = settings.WindowMinutes.ToString(CultureInfo.CurrentCulture);
         _token.Text = settings.IngestToken;
+        _localUrls.Text = settings.LocalUrls.Count == 0
+            ? "No se detectaron IPs locales."
+            : string.Join(Environment.NewLine, settings.LocalUrls);
+        _publicUrl.Text = string.IsNullOrWhiteSpace(settings.PublicUrl)
+            ? "No configurada. Opcional: defina la variable de entorno CYBERMANAGER_PUBLIC_URL (ej. https://mi-servidor.ejemplo)."
+            : settings.PublicUrl;
+        _pairing.Text = settings.PairingPayload;
         _endpoint.Text =
             $"Reenviador: POST {App.ServerUrl.TrimEnd('/')}/api/pagos-movil/ingest\n" +
             $"Encabezado: X-PagoMovil-Token: {settings.IngestToken}\n" +
-            "Cuerpo: {\"text\":\"texto del aviso\"} o el texto plano del SMS.";
+            "Cuerpo: {\"text\":\"texto del aviso\"} o el texto plano del SMS.\n\n" +
+            "En la APK: toque “Importar configuración”, pegue el JSON copiado desde la consola y guarde.";
     }
 
     // ===================== Carga =====================

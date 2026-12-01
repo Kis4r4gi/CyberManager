@@ -51,14 +51,14 @@ public static class PagoMovilEndpoints
             Results.Ok(await service.ParseAsync(req.Text)));
 
         // Solo el administrador ve el token de ingesta y los parámetros de conciliación.
-        g.MapGet("/settings", async (PagoMovilService service) =>
-            Results.Ok(await service.GetSettingsAsync())).RequireAuthorization("Admin");
+        g.MapGet("/settings", async (HttpContext http, PagoMovilService service) =>
+            Results.Ok(await service.GetSettingsAsync(http))).RequireAuthorization("Admin");
 
-        g.MapPut("/settings", async (PagoMovilSettingsRequest req, PagoMovilService service) =>
-            Results.Ok(await service.SaveSettingsAsync(req))).RequireAuthorization("Admin");
+        g.MapPut("/settings", async (PagoMovilSettingsRequest req, HttpContext http, PagoMovilService service) =>
+            Results.Ok(await service.SaveSettingsAsync(req, http))).RequireAuthorization("Admin");
 
-        g.MapPost("/settings/token", async (PagoMovilService service) =>
-            Results.Ok(await service.ResetTokenAsync())).RequireAuthorization("Admin");
+        g.MapPost("/settings/token", async (HttpContext http, PagoMovilService service) =>
+            Results.Ok(await service.ResetTokenAsync(http))).RequireAuthorization("Admin");
 
         // ---- ingesta anónima con token propio ----
         g.MapPost("/ingest", async (HttpContext http, PagoMovilService service) =>

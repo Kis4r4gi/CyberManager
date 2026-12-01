@@ -2577,7 +2577,10 @@ usa `NotificationListenerService` para leer las notificaciones de los bancos y p
 en `POST /api/pagos-movil/ingest` con la cabecera `X-PagoMovil-Token`. La pantalla permite fijar
 URL, token, paquetes de banca, palabras clave y el interruptor de reenvío; incluye botones para
 abrir *Acceso a notificaciones*, *Ignorar optimizaciones de batería* y una prueba de envío.
-`BootReceiver` vuelve a enlazar el servicio tras reiniciar el móvil.
+`BootReceiver` vuelve a enlazar el servicio tras reiniciar el móvil. La versión 1.1.0 añade
+**Importar configuración**: la consola de Pago Móvil muestra las IPs locales del servidor, una URL
+pública opcional (`CYBERMANAGER_PUBLIC_URL`) y un JSON de emparejamiento que la APK importa para
+rellenar token y dirección automáticamente.
 
 La APK envía el aviso como `source: "Import"` y `sender` con el banco detectado, por lo que no
 requiere cambios en el servidor 1.6.1. Evita duplicados por texto en 10 segundos y elimina
@@ -2587,10 +2590,10 @@ consola, agregar `PagoMovilSource.Notificacion` en una versión futura.
 **Estado:** herramientas instaladas y APK compilada. Se descargaron JDK 17 Temurin 17.0.21.1 y Android SDK
 (command-line tools, Platform 35, Build-Tools 35.0.0 y platform-tools) en `C:\CyberBuildTools`; el
 wrapper de Gradle 8.9 bajó el resto de dependencias. `android\PagoMovilForwarder\compilar.ps1`
-reproduce la compilación. Resultado: `artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`
-(830.531 bytes), `package=com.cybermanager.pagomovilforwarder`, `minSdk=26`, `targetSdk=35`,
-firmada con esquema v2 (certificado de depuración de Android) y SHA-256
-`462F56EE239DAB42AECB1C7878E50189F91B90F347220E9E9B01295750C1B9B8`. Verificado con `apksigner`
+reproduce la compilación. APK 1.1.0: `artifacts\CyberManager-PagoMovilForwarder-1.1.0.apk`
+(835.273 bytes), `package=com.cybermanager.pagomovilforwarder`, `versionCode=2`, `minSdk=26`,
+`targetSdk=35`, firmada con esquema v2 (certificado de depuración) y SHA-256
+`7B3C5EF48B4C841FBA91FC86C5AE586243496E69EFE77C330C459C0EC7DFB2F6`. Verificada con `apksigner`
 y `aapt dump badging`. Queda pendiente instalarla en un móvil real, conceder el permiso y probar con
 notificaciones reales de Banesco u otro banco venezolano. Se distribuye como APK directa; Google Play
 trata este permiso como sensible.
@@ -2624,7 +2627,7 @@ trata este permiso como sensible.
 9. Configurar el reenviador de SMS o correo de Pago Móvil con la dirección
    `/api/pagos-movil/ingest` y el token de *Pago Móvil → Configuración*, y probar con un aviso real
    de Banesco antes de usar el módulo en producción.
-10. Instalar la APK ya compilada (`artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`) en un móvil
+10. Instalar la APK ya compilada (`artifacts\CyberManager-PagoMovilForwarder-1.1.0.apk`) en un móvil
     real, conceder *Acceso a notificaciones* y validar el reenvío con notificaciones de banca real.
 
 ---
@@ -2652,11 +2655,11 @@ trata este permiso como sensible.
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.1>) con
   `CyberManager-Servidor-1.6.1.exe` (442,3 MB), `CyberManager-Estacion-1.6.1.exe` (144 MB) y
   `CyberManager-Agente-1.6.1-x64.zip` (34 MB) y
-  `CyberManager-PagoMovilForwarder-1.0.0.apk` (811 KB). SHA-256: servidor
+  `CyberManager-PagoMovilForwarder-1.1.0.apk` (816 KB). SHA-256: servidor
   `D2133A251104698B5DFB578CDDA73194664FCE3E3107FD94EB436EB8A9C85B86`, estación
   `88E4D6DD57306BAE0359631B741641AE8325609546FBE8FFD22AD00902F2A133`, agente
   `E7C9A956EAAA1282B8DFCA99BE29459D5FE1A26FDB472B042012BDA1BE4A9B59` y APK
-  `462F56EE239DAB42AECB1C7878E50189F91B90F347220E9E9B01295750C1B9B8`.
+  `7B3C5EF48B4C841FBA91FC86C5AE586243496E69EFE77C330C459C0EC7DFB2F6`.
 - La release anterior es `v1.6.0`
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.0>) con
   `CyberManager-Servidor-1.6.0.exe`, `CyberManager-Estacion-1.6.0.exe` y
