@@ -71,6 +71,10 @@ public class RealtimeService
     public Task LoyaltyChangedAsync(int customerId, int balance)
         => BroadcastEventAsync("LoyaltyChanged", $"Puntos actualizados: {balance}", customerId);
 
+    /// <summary>Avisa de un cambio en los cobros o créditos de Pago Móvil.</summary>
+    public Task PagoMovilChangedAsync(object payload, string message)
+        => BroadcastEventAsync("PagoMovilChanged", message, payload);
+
     /// <summary>Reenvía un evento de mouse o teclado a la estación seleccionada.</summary>
     public Task SendRemoteInputAsync(int stationId, RemoteInputEvent input)
         => _station.Clients.Group($"station-{stationId}").SendAsync("RemoteInput", input);

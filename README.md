@@ -1466,7 +1466,8 @@ Métodos de acceso por zona:
 - **Cuenta de cliente preparaga**: usa el usuario y la contraseña configurados en *Clientes y
   saldos*; la duración por sesión se ajusta por zona.
 - **Prueba gratuita por dispositivo**: cada equipo puede conectarse gratis una sola vez por zona,
-  entre 10 y 30 minutos. El servidor registra la MAC y rechaza un segundo intento con `409`.
+  entre 10 y 30 minutos. El servidor registra la MAC y rechaza un segundo intento con `409`. El
+  botón **Prueba gratis** de la lista activa o cambia la duración sin abrir el editor completo.
 
 El portal cautivo (`/hotspot`) pide la zona cuando hay más de una, muestra la marca, el aviso y los
 términos configurados, y consulta el estado de la sesión cada 5 segundos para actualizar el
@@ -1482,6 +1483,30 @@ tráfico**; el portal lo advierte al iniciar la sesión. La comparación con el 
 WiFi» de CyberPlanet y la propuesta por fases están en
 [`docs/ANALISIS-ZONAS-WIFI.md`](docs/ANALISIS-ZONAS-WIFI.md).
 
+### Verificación de Pago Móvil
+
+*Pago Móvil* en la consola permite cobrar sin depender de la banca en línea. El cajero crea un
+cobro con monto en bolívares, referencia, teléfono y banco del pagador; la consola muestra el número
+(`PM-000001`) y el monto convertido a USD con la tasa del día. Cuando el banco envía el aviso de
+crédito por SMS o correo, un reenviador lo publica en `POST /api/pagos-movil/ingest` con el
+encabezado `X-PagoMovil-Token` (también se acepta `?token=`). El token se genera en la pestaña
+**Configuración** (solo `Admin`) y se puede regenerar.
+
+Reglas de conciliación:
+
+- El crédito se registra una sola vez por referencia; un segundo aviso con la misma referencia
+  devuelve `409`.
+- La coincidencia automática busca un cobro `Pending` creado dentro de la ventana configurada
+  (24 horas por defecto) y compara monto con tolerancia, referencia y últimos cuatro dígitos del
+  teléfono. Si hay varios candidatos exige referencia exacta; si sigue habiendo ambigüedad no
+  aplica nada.
+- Los avisos sin coincidencia quedan como `Unmatched` para que el cajero los asigne a un cobro o
+  los descarte. La verificación manual vuelve a validar monto y referencia.
+- `PagoMovilEnabled`, la tolerancia, la ventana y la verificación automática se ajustan en la
+  pestaña **Configuración**.
+- El aviso se puede pegar a mano en la consola (SMS o correo); `POST /api/pagos-movil/parse`
+  devuelve los campos interpretados sin registrar nada.
+
 ### Impresión controlada y filtrado
 
 - Con `PrintApprovalEnabled`, las estaciones envían archivos (máximo 20 MB) a
@@ -1495,10 +1520,12 @@ WiFi» de CyberPlanet y la propuesta por fases están en
 
 Portal: `/api/store/login|me|catalog|orders|pin/redeem|loyalty`, y
 `/api/hotspot/config|customer-login|free-trial|login|logout|profiles|session/{id}`.
+Pago Móvil: `/api/pagos-movil/charges|payments|parse|settings` (con sesión) e
+`/api/pagos-movil/ingest` (anónimo, token propio).
 Consola (rol `Admin`): `/api/admin/store/orders`, `/api/admin/loyalty/*`,
 `/api/admin/pincards/*`, `/api/admin/hotspot/*`, `/api/admin/print/*`, `/api/webfilter/import`
-y `POST /api/station/print` (token de equipo). Los eventos de tienda, puntos, hotspot e impresión
-se publican en `/hubs/admin` para refrescar la consola sin recargar.
+y `POST /api/station/print` (token de equipo). Los eventos de tienda, puntos, hotspot, Pago Móvil e
+impresión se publican en `/hubs/admin` para refrescar la consola sin recargar.
 
 ---
 

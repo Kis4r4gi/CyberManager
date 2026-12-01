@@ -109,6 +109,13 @@
                                     <TextBlock Text="Buscar tickets" />
                                 </StackPanel>
                             </Button>
+                            <Button Style="{StaticResource NavButton}" CommandParameter="pagomovil" Click="Nav_Click"
+                                    ToolTip="Cobra por Pago Móvil y concilia los créditos con los avisos de su banco.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" />
+                                    <TextBlock Text="Pago Móvil" />
+                                </StackPanel>
+                            </Button>
 
                             <TextBlock x:Name="CatalogLabel" Text="CATÁLOGO" Style="{StaticResource Label}" Margin="12,16,0,6" />
                             <Button Style="{StaticResource NavButton}" CommandParameter="products" Click="Nav_Click"

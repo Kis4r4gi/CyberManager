@@ -68,6 +68,10 @@ public static class HotspotEndpoints
             HotspotService hotspot) =>
             Results.Ok(await hotspot.SetZoneActiveAsync(id, active)));
 
+        admin.MapPost("/zones/{id:int}/free-trial", async (int id,
+            HotspotFreeTrialSettingsRequest req, HotspotService hotspot) =>
+            Results.Ok(await hotspot.SetFreeTrialAsync(id, req.Enabled, req.Minutes)));
+
         admin.MapPost("/zones/{id:int}/test", async (int id, HotspotService hotspot)
             => Results.Ok(await hotspot.TestZoneAsync(id)));
 

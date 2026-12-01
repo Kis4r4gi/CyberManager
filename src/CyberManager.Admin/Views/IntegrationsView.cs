@@ -59,6 +59,7 @@ public sealed class IntegrationsView : UserControl, IRefreshable
         Kit.Col("Red", nameof(HotspotZoneRow.Network), 160),
         Kit.Col("Controlador", nameof(HotspotZoneRow.Controller), 150),
         Kit.Col("Sesiones", nameof(HotspotZoneRow.Sessions), 90),
+        Kit.Col("Prueba gratis", nameof(HotspotZoneRow.FreeTrial), 105),
         Kit.Col("Estado", nameof(HotspotZoneRow.Status), 100));
 
     private readonly TextBlock _zoneSummary = new() { Style = Kit.Style("Muted"), TextWrapping = TextWrapping.Wrap };
@@ -190,6 +191,7 @@ public sealed class IntegrationsView : UserControl, IRefreshable
         var actions = Kit.HStack(8,
             Kit.Button("Nueva zona", "PrimaryButton", () => EditZone(null)),
             Kit.Button("Editar", "GhostButton", EditSelectedZone),
+            Kit.Button("Prueba gratis", "GhostButton", EditFreeTrial),
             Kit.Button("Activar / desactivar", "GhostButton", ToggleZone),
             Kit.Button("Probar conexión", "GhostButton", TestZone),
             Kit.Button("Eliminar", "DangerButton", DeleteZone),
@@ -263,6 +265,32 @@ public sealed class IntegrationsView : UserControl, IRefreshable
             await RefreshAsync();
             Ui.Info(zone is null ? "Zona WiFi creada." : "Zona WiFi actualizada.");
         }, "No se pudo guardar la zona WiFi");
+    }
+
+    private void EditFreeTrial()
+    {
+        if (_zones.SelectedItem is not HotspotZoneRow row)
+        {
+            Ui.Info("Seleccione una zona WiFi en la lista.");
+            return;
+        }
+
+        _ = Ui.Run(async () =>
+        {
+            var dialog = new HotspotFreeTrialDialog(row.Source)
+            {
+                Owner = Window.GetWindow(this)
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            await App.Api.SetHotspotZoneFreeTrialAsync(row.Source.Id,
+                dialog.Enabled, dialog.Minutes);
+            await RefreshAsync();
+            Ui.Info(dialog.Enabled
+                ? $"Prueba gratuita activada: cada dispositivo puede conectarse {dialog.Minutes} minutos " +
+                  "una sola vez en esta zona."
+                : "Prueba gratuita desactivada para esta zona.", "Prueba gratuita WiFi");
+        }, "No se pudo cambiar la prueba gratuita");
     }
 
     private void ToggleZone()
@@ -661,6 +689,7 @@ public sealed class HotspotZoneRow
         Sessions = z.ActiveSessions == 0
             ? "—"
             : $"{z.ActiveSessions} activa(s)";
+        FreeTrial = z.FreeTrialEnabled ? $"{z.FreeTrialMinutes} min" : "No";
         Status = z.Active ? "Activa" : "Inactiva";
     }
 
@@ -670,6 +699,7 @@ public sealed class HotspotZoneRow
     public string Network { get; }
     public string Controller { get; }
     public string Sessions { get; }
+    public string FreeTrial { get; }
     public string Status { get; }
 }
 
@@ -899,6 +929,44 @@ public sealed class GenerateVouchersDialog : FormDialog
 /// Editor completo de una zona WiFi: red, portal, sesiones, límites, prueba gratuita
 /// y controlador. La contraseña del controlador viaja cifrada y nunca se muestra.
 /// </summary>
+/// <summary>
+/// Cambio rápido de la prueba gratuita por dispositivo: una vez por zona y con
+/// una duración de 10 a 30 minutos.
+/// </summary>
+public sealed class HotspotFreeTrialDialog : FormDialog
+{
+    private readonly CheckBox _enabled;
+    private readonly TextBox _minutes;
+
+    public bool Enabled { get; private set; }
+    public int Minutes { get; private set; }
+
+    public HotspotFreeTrialDialog(HotspotZoneDto zone)
+        : base("Prueba gratuita por dispositivo",
+            $"Zona: {zone.Name}. Cada equipo puede usarla una sola vez en esta zona.")
+    {
+        _enabled = AddCheck("Permitir prueba gratuita por dispositivo", zone.FreeTrialEnabled);
+        _minutes = Add(new TextBox
+        {
+            Text = zone.FreeTrialMinutes.ToString(CultureInfo.InvariantCulture)
+        }, "Minutos de conexión gratis (10 a 30)");
+        AddNote("El portal ofrece «Iniciar prueba gratuita» cuando la zona la tiene habilitada. " +
+                "El control se hace por MAC, luego por IP y, como respaldo, por el navegador.");
+    }
+
+    protected override void OnAccept()
+    {
+        var enabled = _enabled.IsChecked == true;
+        var minutes = ParseInt(_minutes, "Minutos de prueba gratuita", 0);
+        if (enabled && (minutes < 10 || minutes > 30))
+            throw new InvalidOperationException("La prueba gratuita debe durar entre 10 y 30 minutos.");
+
+        Enabled = enabled;
+        Minutes = enabled ? minutes : 15;
+        base.OnAccept();
+    }
+}
+
 public sealed class HotspotZoneDialog : FormDialog
 {
     private readonly TextBox _name;

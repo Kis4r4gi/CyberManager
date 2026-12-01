@@ -85,6 +85,7 @@ builder.Services.AddScoped<PrepaidService>();
 builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<PinCardService>();
 builder.Services.AddScoped<HotspotService>();
+builder.Services.AddScoped<PagoMovilService>();
 
 // ---- Control de zona WiFi ----
 // Las claves de Data Protection se guardan junto a la base de datos para que la
@@ -302,6 +303,7 @@ app.MapStoreEndpoints();
 app.MapHotspotEndpoints();
 app.MapIntegrationAdminEndpoints();
 app.MapSharedNoteEndpoints();
+app.MapPagoMovilEndpoints();
 app.MapBackupEndpoints();
 app.MapUpdateEndpoints();
 app.MapNetworkScanEndpoints();

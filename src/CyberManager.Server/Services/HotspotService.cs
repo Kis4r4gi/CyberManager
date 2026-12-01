@@ -187,6 +187,32 @@ public class HotspotService
         return ToZoneDto(zone, activeCount, total, profileName);
     }
 
+    /// <summary>
+    /// Activa o desactiva la prueba gratuita de una zona sin pasar por el editor
+    /// completo. Cada dispositivo puede usarla una sola vez por zona.
+    /// </summary>
+    public async Task<HotspotZoneDto> SetFreeTrialAsync(int id, bool enabled, int minutes)
+    {
+        if (enabled && (minutes < 10 || minutes > 30))
+            throw new AppException("La prueba gratuita debe durar entre 10 y 30 minutos.");
+
+        var zone = await _db.HotspotZones.FirstOrDefaultAsync(z => z.Id == id)
+                   ?? throw AppException.NotFound("Zona WiFi");
+
+        zone.FreeTrialEnabled = enabled;
+        zone.FreeTrialMinutes = Math.Clamp(minutes, 10, 30);
+        zone.UpdatedUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var activeCount = await _db.HotspotSessions.CountAsync(s =>
+            s.ZoneId == zone.Id && s.Status == HotspotSessionStatus.Active);
+        var total = await _db.HotspotSessions.CountAsync(s => s.ZoneId == zone.Id);
+        var profileName = zone.DefaultProfileId is int pid
+            ? await _db.HotspotProfiles.Where(p => p.Id == pid).Select(p => p.Name).FirstOrDefaultAsync()
+            : null;
+        return ToZoneDto(zone, activeCount, total, profileName);
+    }
+
     public async Task DeleteZoneAsync(int id)
     {
         var zone = await _db.HotspotZones.FirstOrDefaultAsync(z => z.Id == id)

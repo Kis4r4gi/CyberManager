@@ -142,4 +142,39 @@ public static class Labels
         RateSource.Paralelo => "Paralelo",
         _ => source.ToString()
     });
+
+    public static string PagoMovilChargeName(PagoMovilChargeStatus status) => L.T(status switch
+    {
+        PagoMovilChargeStatus.Pending => "Pendiente",
+        PagoMovilChargeStatus.Verified => "Verificado",
+        PagoMovilChargeStatus.Rejected => "Rechazado",
+        PagoMovilChargeStatus.Expired => "Vencido",
+        _ => status.ToString()
+    });
+
+    public static string PagoMovilChargeColor(PagoMovilChargeStatus status) => status switch
+    {
+        PagoMovilChargeStatus.Pending => "#F59E0B",
+        PagoMovilChargeStatus.Verified => "#22C55E",
+        PagoMovilChargeStatus.Rejected => "#EF4444",
+        PagoMovilChargeStatus.Expired => "#8FA4C4",
+        _ => "#8FA4C4"
+    };
+
+    public static string PagoMovilPaymentName(PagoMovilPaymentStatus status) => L.T(status switch
+    {
+        PagoMovilPaymentStatus.Unmatched => "Sin asignar",
+        PagoMovilPaymentStatus.Matched => "Asignado",
+        PagoMovilPaymentStatus.Ignored => "Ignorado",
+        _ => status.ToString()
+    });
+
+    public static string PagoMovilSourceName(PagoMovilSource source) => L.T(source switch
+    {
+        PagoMovilSource.Manual => "Manual",
+        PagoMovilSource.Sms => "SMS",
+        PagoMovilSource.Email => "Correo",
+        PagoMovilSource.Import => "Importado",
+        _ => source.ToString()
+    });
 }

@@ -175,6 +175,9 @@ public record HotspotCustomerLoginRequest(string? Username, string? Password, in
     string? MacAddress = null, bool AcceptTerms = false);
 public record HotspotFreeTrialRequest(int? ZoneId = null, string? MacAddress = null,
     bool AcceptTerms = false);
+
+/// <summary>Cambio rápido de la prueba gratuita por dispositivo de una zona.</summary>
+public record HotspotFreeTrialSettingsRequest(bool Enabled, int Minutes = 15);
 public record HotspotLoginResultDto(int SessionId, int Minutes, string ProfileName, DateTime EndsUtc,
     int? ZoneId = null, string? ZoneName = null, string? ProviderWarning = null,
     bool IsFreeTrial = false);

@@ -358,6 +358,51 @@ public class CyberApi : ApiClient
 
     public Task DeleteSharedNoteAsync(long id) => DeleteAsync($"/api/shared-notes/{id}");
 
+    // ---- Pago Móvil ----
+    public Task<List<PagoMovilChargeDto>> PagoMovilChargesAsync(DateTime? from = null,
+        DateTime? to = null, PagoMovilChargeStatus? status = null, int take = 300)
+    {
+        var args = new List<string> { $"take={take}" };
+        if (from is DateTime f) args.Add($"from={Uri.EscapeDataString(f.ToUniversalTime().ToString("O"))}");
+        if (to is DateTime t) args.Add($"to={Uri.EscapeDataString(t.ToUniversalTime().ToString("O"))}");
+        if (status is PagoMovilChargeStatus s) args.Add($"status={s}");
+        return GetAsync<List<PagoMovilChargeDto>>($"/api/pagos-movil/charges?{string.Join("&", args)}");
+    }
+
+    public Task<PagoMovilChargeDto> CreatePagoMovilChargeAsync(CreatePagoMovilChargeRequest req)
+        => PostAsync<PagoMovilChargeDto>("/api/pagos-movil/charges", req);
+
+    public Task<PagoMovilChargeDto> VerifyPagoMovilChargeAsync(long id, VerifyPagoMovilChargeRequest req)
+        => PostAsync<PagoMovilChargeDto>($"/api/pagos-movil/charges/{id}/verify", req);
+
+    public Task<PagoMovilChargeDto> RejectPagoMovilChargeAsync(long id, string? reason)
+        => PostAsync<PagoMovilChargeDto>($"/api/pagos-movil/charges/{id}/reject",
+            new RejectPagoMovilChargeRequest(reason));
+
+    public Task<List<PagoMovilPaymentDto>> PagoMovilPaymentsAsync(PagoMovilPaymentStatus? status = null,
+        int take = 200)
+        => GetAsync<List<PagoMovilPaymentDto>>(
+            $"/api/pagos-movil/payments?take={take}{(status is PagoMovilPaymentStatus s ? $"&status={s}" : string.Empty)}");
+
+    public Task<PagoMovilPaymentDto> AssignPagoMovilPaymentAsync(long paymentId, long chargeId)
+        => PostAsync<PagoMovilPaymentDto>($"/api/pagos-movil/payments/{paymentId}/assign",
+            new AssignPagoMovilPaymentRequest(chargeId));
+
+    public Task<PagoMovilIngestResult> IngestPagoMovilAsync(PagoMovilIngestRequest req)
+        => PostAsync<PagoMovilIngestResult>("/api/pagos-movil/payments", req);
+
+    public Task<PagoMovilParseResult> ParsePagoMovilAsync(string text)
+        => PostAsync<PagoMovilParseResult>("/api/pagos-movil/parse", new PagoMovilParseRequest(text));
+
+    public Task<PagoMovilSettingsDto> PagoMovilSettingsAsync()
+        => GetAsync<PagoMovilSettingsDto>("/api/pagos-movil/settings");
+
+    public Task<PagoMovilSettingsDto> SavePagoMovilSettingsAsync(PagoMovilSettingsRequest req)
+        => PutAsync<PagoMovilSettingsDto>("/api/pagos-movil/settings", req);
+
+    public Task<PagoMovilSettingsDto> ResetPagoMovilTokenAsync()
+        => PostAsync<PagoMovilSettingsDto>("/api/pagos-movil/settings/token", new { });
+
     // ---- actualizaciones publicadas en GitHub ----
     public Task<UpdateInfoDto> LatestUpdateAsync(bool refresh = false, bool cached = false)
         => GetAsync<UpdateInfoDto>(
@@ -425,6 +470,10 @@ public class CyberApi : ApiClient
     public Task<HotspotZoneDto> SetHotspotZoneActiveAsync(int id, bool active)
         => PostAsync<HotspotZoneDto>(
             $"/api/admin/hotspot/zones/{id}/active?active={active.ToString().ToLower()}", new { });
+
+    public Task<HotspotZoneDto> SetHotspotZoneFreeTrialAsync(int id, bool enabled, int minutes)
+        => PostAsync<HotspotZoneDto>($"/api/admin/hotspot/zones/{id}/free-trial",
+            new HotspotFreeTrialSettingsRequest(enabled, minutes));
 
     public Task<HotspotZoneTestResultDto> TestHotspotZoneAsync(int id)
         => PostAsync<HotspotZoneTestResultDto>($"/api/admin/hotspot/zones/{id}/test", new { });

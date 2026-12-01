@@ -15,12 +15,12 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. Los instaladores **1.5.0** están generados en `dist\` y `artifacts\`. En
-este equipo no hay una instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva los
-respaldos y la carpeta `Server` con la base de datos, pero no los binarios ni `appsettings.json`, y
-no hay proceso ni tarea programada. La verificación de la versión 1.5.0 se hizo con un servidor y
-una base temporales. Los equipos de la red siguen resolviendo el servidor por descubrimiento cuando
-esté instalado.
+arquitectura al instalar. Los instaladores **1.5.0** están generados en `dist\` y `artifacts\`
+(servidor, estación y agente x64), con release publicada en GitHub. En este equipo no hay una
+instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva los respaldos y la carpeta
+`Server` con la base de datos, pero no los binarios ni `appsettings.json`, y no hay proceso ni tarea
+programada. La verificación de la versión 1.5.0 se hizo con un servidor y una base temporales. Los
+equipos de la red siguen resolviendo el servidor por descubrimiento cuando esté instalado.
 
 Los fondos y los videos promocionales se administran en una única sección, **Sistema → Fondos y
 videos**, con pestañas independientes. En la pantalla bloqueada ambos se alternan: un fondo durante
@@ -2376,12 +2376,13 @@ sesiones. La base se actualiza sin EF Migrations: `CREATE TABLE` y `AddColumnIfM
 advertencias**.
 
 **Prueba de humo** (servidor y base temporales en el puerto 5099, sin tocar la instalación):
-salud `1.4.1` antes del cambio; activación del módulo; zona inicial; perfil y dos vouchers; login
-con voucher (60 min, `SessionOnly` con aviso honesto); estado `Active` con 3600 s restantes; cierre
-por el portal (`Ended`); prueba gratuita de 15 min y rechazo `409` del segundo intento; guardado del
-controlador MikroTik con secreto cifrado (sin texto plano en la base); prueba de conexión fallida
-con mensaje claro contra un puerto cerrado; restauración del modo `SessionOnly` y del módulo
-desactivado.
+salud `1.5.0`; activación del módulo; zona inicial; perfil y dos vouchers; login con voucher
+(60 min, `SessionOnly` con aviso honesto); estado `Active` con 3600 s restantes; cierre por el
+portal (`Ended`); botón **Prueba gratis** de la lista con 20 min (el portal los anuncia y la
+prueba se inicia); rechazo `409` del segundo intento del mismo dispositivo; duración inválida de
+5 min rechazada con `400`; guardado del controlador MikroTik con secreto cifrado (sin texto plano
+en la base); prueba de conexión fallida con mensaje claro contra un puerto cerrado; restauración
+del modo `SessionOnly` y del módulo desactivado.
 
 **Pendiente de validación real:** probar el proveedor MikroTik contra un router accesible y el
 portal con dispositivos reales. En este equipo no hay una instalación activa de CyberManager (no
@@ -2475,6 +2476,52 @@ probar los portales en un navegador contra la instalación real y conectar el ho
 
 ---
 
+### Verificación de Pago Móvil (1.5.0, 2026-11-30)
+
+**Alcance.** Nuevo módulo para cobrar por Pago Móvil sin depender del banco: el comercio registra
+el cobro que espera y el sistema lo concilia con los **avisos de crédito de su propia cuenta**
+(SMS o correo reenviados al servidor) o con la referencia que confirma el cajero. No se conecta a
+Banesco, no usa su API, no guarda usuario ni clave bancaria, no hace scraping del portal y no
+acepta capturas como prueba. La limitación es explícita: si el aviso no llega, el cobro queda
+pendiente y se verifica a mano.
+
+**Modelo.** `PagoMovilCharge` guarda número visible (`PM-000123`), monto en Bs y USD con la tasa
+del momento, referencia, teléfono y banco del pagador, vencimiento, estado
+(`Pending`/`Verified`/`Rejected`/`Expired`), origen y auditoría (usuario y fecha de verificación).
+`PagoMovilPayment` es el crédito observado; su `Reference` es **única**, de modo que un mismo pago
+no puede aplicarse a dos cobros. No crea `CashMovement` para no duplicar la contabilidad de las
+ventas con `PaymentMethod.PagoMovil`.
+
+**Conciliación.** Coincidencia por monto exacto dentro de `PagoMovilToleranceVes`, referencia
+compatible, últimos cuatro dígitos del teléfono y ventana `PagoMovilWindowMinutes`; si hay más de
+un candidato el crédito queda sin asignar y se resuelve desde la consola. `PagoMovilAutoVerify`
+controla la aplicación automática. Los cobros vencidos se marcan `Expired` al listar o recibir un
+aviso (sin proceso en segundo plano). El parser acepta montos venezolanos y anglosajones, fechas
+`dd/mm/aaaa` con hora local de Venezuela (UTC-4) y bancos conocidos.
+
+**API y consola.** `/api/pagos-movil/charges`, `/payments`, `/parse` y las escrituras de
+`/settings` exigen sesión; la lectura de `/settings` y el token son solo para `Admin`, para no
+exponer el token a los cajeros. `/api/pagos-movil/ingest` es anónimo pero exige la cabecera
+`X-PagoMovil-Token` (o `?token=`) con comparación en tiempo constante; el token se genera solo y se
+puede regenerar. Nueva sección **Pago Móvil** en *Operación* (visible para cajeros): pestañas de
+cobros, créditos y configuración (solo `Admin`), alta/verificación/rechazo, pegado y prueba del
+mensaje del banco, y copia de la dirección y el token del reenviador. Los cambios se publican por
+SignalR (`PagoMovilChanged`).
+
+**Configuración nueva:** `PagoMovilEnabled=true`, `PagoMovilAutoVerify=true`,
+`PagoMovilToleranceVes=0.01`, `PagoMovilWindowMinutes=1440` y `PagoMovilIngestToken` (vacío hasta
+el primer acceso). Las tablas e índices se crean con `EnsureCompatibilityAsync`, sin migraciones EF.
+
+**Verificación:** compilación de la solución con 0 errores y 0 advertencias. Con una base temporal
+en el puerto 5099, login `admin`, lectura de configuración con token generado, cobro `PM-000001` por
+Bs 250,00, ingesta del aviso con el token y hora local actual (crédito aplicado automáticamente y
+cobro `Verified` con la referencia `778899`), rechazo `401` de la ingesta sin token, `403` al leer
+la configuración con el usuario `cajero` y lectura correcta de montos venezolanos con
+`/api/pagos-movil/parse`. Queda pendiente configurar el reenviador real de SMS/correo y probar con
+un aviso real de Banesco.
+
+---
+
 ## Pendientes / siguientes pasos
 
 1. Probar **Escanear la red** y el box **Clientes** desde la consola local 1.3.0 con una estación
@@ -2499,6 +2546,9 @@ probar los portales en un navegador contra la instalación real y conectar el ho
 8. Recompilar los instaladores cuando cambie el código para incluir la última versión de la
    consola, el servidor, las promos y la localización. La versión menor sube automáticamente; use
    `-NoBump` solo si necesita conservar la versión.
+9. Configurar el reenviador de SMS o correo de Pago Móvil con la dirección
+   `/api/pagos-movil/ingest` y el token de *Pago Móvil → Configuración*, y probar con un aviso real
+   de Banesco antes de usar el módulo en producción.
 
 ---
 
@@ -2512,13 +2562,19 @@ probar los portales en un navegador contra la instalación real y conectar el ho
 - Para publicar una versión nueva: recompilar con `scripts/build-installer.ps1`, confirmar el
   cambio de `version.props` y ejecutar
   `gh release create v<versión> --target main artifacts/CyberManager-Servidor-<versión>.exe artifacts/CyberManager-Estacion-<versión>.exe`.
-- Release actual: **v1.4.1**
+- Release actual: **v1.5.0**
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.5.0>) con
+  `CyberManager-Servidor-1.5.0.exe` (442,3 MB), `CyberManager-Estacion-1.5.0.exe` (144 MB) y
+  `CyberManager-Agente-1.5.0-x64.zip` (34 MB). SHA-256: servidor
+  `C3E3951811E8EFC45B7F94B7F17E747AE3331ACCB2B21D848E1F41A24C5ACD4F`, estación
+  `DB3B62C88294A422636D367C284113EEECEEFC9808352D83677BB5A31224490A` y agente
+  `8B911AEB2E7B21EED3872E5E373FF5C8039A2D4ECB8304E3B5343977265BF609`.
+- La release anterior es `v1.4.1`
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.1>) con
   `CyberManager-Servidor-1.4.1.exe`, `CyberManager-Estacion-1.4.1.exe` y
-  `CyberManager-Agente-1.4.1-x64.zip`. La release anterior publicada es `v1.4.0`
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.0>).
-- Publicación confirmada el 2026-11-30 con `gh release create v1.4.1 --target main`, sin prerelease.
-  SHA-256 publicados en las notas: servidor
+  `CyberManager-Agente-1.4.1-x64.zip`.
+- Publicación de 1.4.1 confirmada el 2026-11-30 con `gh release create v1.4.1 --target main`, sin
+  prerelease. SHA-256 publicados en las notas: servidor
   `041A71E6DCFB855DE7B1F5308EFE63B3608CE3C161334DBAFDACD4B67083E69E`, estación
   `031CCA39B81CFF2ABE978F7B7E2CF6C188A140D26433FB6DD48BA3110251E77B` y agente
   `0232E71C0DDE695E26A4EDF058EBAC0C91E61AAC1F65FC4F304822EFF7C53916`.

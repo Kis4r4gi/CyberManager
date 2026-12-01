@@ -270,6 +270,7 @@ public partial class MainWindow : Window
                 "pos" => new PosView(),
                 "cash" => new CashView(),
                 "tickets" => new TicketsView(),
+                "pagomovil" => new PagoMovilView(),
                 "products" => new ProductsView(),
                 "inventory" => new InventoryView(),
                 "purchases" => new PurchasesView(),
@@ -595,6 +596,7 @@ public partial class MainWindow : Window
             "CommandResult" => ("Resultado de comando", "#8FA4C4"),
             "SharedNoteAdded" => ("Nota agregada", "#22D3EE"),
             "SharedNoteDeleted" => ("Nota eliminada", "#F59E0B"),
+            "PagoMovilChanged" => ("Pago Móvil", "#22C55E"),
             _ => (e.Type, "#8FA4C4")
         };
 
