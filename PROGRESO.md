@@ -2639,6 +2639,8 @@ trata este permiso como sensible.
 - Para publicar una versión nueva: recompilar con `scripts/build-installer.ps1`, confirmar el
   cambio de `version.props` y ejecutar
   `gh release create v<versión> --target main artifacts/CyberManager-Servidor-<versión>.exe artifacts/CyberManager-Estacion-<versión>.exe artifacts/CyberManager-Agente-<versión>-x64.zip`.
+  Para publicar o actualizar la APK de Pago Móvil:
+  `gh release upload v<versión> artifacts/CyberManager-PagoMovilForwarder-<versión-apk>.apk --clobber`.
   Después ejecutar `pwsh -File .\scripts\limpiar-releases.ps1 -Keep 2` para retirar las releases
   antiguas (agregue `-DeleteTags` si también deben borrarse los tags; por omisión se conservan).
 - Retención de espacio: como máximo **2 versiones** en `artifacts\` y **2 releases** en GitHub.
@@ -2649,10 +2651,12 @@ trata este permiso como sensible.
 - Release actual: **v1.6.1**
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.1>) con
   `CyberManager-Servidor-1.6.1.exe` (442,3 MB), `CyberManager-Estacion-1.6.1.exe` (144 MB) y
-  `CyberManager-Agente-1.6.1-x64.zip` (34 MB). SHA-256: servidor
+  `CyberManager-Agente-1.6.1-x64.zip` (34 MB) y
+  `CyberManager-PagoMovilForwarder-1.0.0.apk` (811 KB). SHA-256: servidor
   `D2133A251104698B5DFB578CDDA73194664FCE3E3107FD94EB436EB8A9C85B86`, estación
-  `88E4D6DD57306BAE0359631B741641AE8325609546FBE8FFD22AD00902F2A133` y agente
-  `E7C9A956EAAA1282B8DFCA99BE29459D5FE1A26FDB472B042012BDA1BE4A9B59`.
+  `88E4D6DD57306BAE0359631B741641AE8325609546FBE8FFD22AD00902F2A133`, agente
+  `E7C9A956EAAA1282B8DFCA99BE29459D5FE1A26FDB472B042012BDA1BE4A9B59` y APK
+  `462F56EE239DAB42AECB1C7878E50189F91B90F347220E9E9B01295750C1B9B8`.
 - La release anterior es `v1.6.0`
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.0>) con
   `CyberManager-Servidor-1.6.0.exe`, `CyberManager-Estacion-1.6.0.exe` y

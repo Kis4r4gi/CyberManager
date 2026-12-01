@@ -24,7 +24,9 @@ El script fija `JAVA_HOME`/`ANDROID_HOME`, genera `local.properties`, ejecuta Gr
 a `artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`. Si las herramientas están en otra ruta,
 ajuste las variables `$jdk` y `$sdk` al inicio del script.
 
-La APK ya compilada también queda en:
+La APK ya compilada se puede descargar desde
+[GitHub Releases (v1.6.1)](https://github.com/Kis4r4gi/CyberManager/releases/download/v1.6.1/CyberManager-PagoMovilForwarder-1.0.0.apk)
+y también queda en:
 
 ```text
 app\build\outputs\apk\debug\app-debug.apk
