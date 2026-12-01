@@ -1525,7 +1525,8 @@ También hay una **APK privada para Android** (`android\PagoMovilForwarder`) que
 notificaciones de los bancos venezolanos a este mismo endpoint. Lee el texto de la notificación,
 lo filtra por palabras clave y deja que el servidor haga la conciliación; no guarda credenciales
 bancarias. Requiere que el usuario conceda *Acceso a notificaciones* y se distribuye como APK
-directa, no por Google Play. Vea `android\PagoMovilForwarder\README.md`.
+directa, no por Google Play. La APK 1.0.0 ya compilada está en
+`artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`. Vea `android\PagoMovilForwarder\README.md`.
 
 Reglas de conciliación:
 

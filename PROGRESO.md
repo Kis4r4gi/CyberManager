@@ -2584,10 +2584,16 @@ requiere cambios en el servidor 1.6.1. Evita duplicados por texto en 10 segundos
 notificaciones que no contengan ninguna palabra clave. Si se quiere distinguir este origen en la
 consola, agregar `PagoMovilSource.Notificacion` en una versión futura.
 
-**Estado:** proyecto y documentación creados, wrapper de Gradle incluido. No se compiló aquí porque
-este equipo no tiene Android SDK ni JDK 17 (solo Java 8). Queda pendiente instalarlos, generar el
-APK, conceder el permiso en un móvil real y probar con notificaciones reales de Banesco u otro
-banco venezolano. Se distribuye como APK directa; Google Play trata este permiso como sensible.
+**Estado:** herramientas instaladas y APK compilada. Se descargaron JDK 17 Temurin 17.0.21.1 y Android SDK
+(command-line tools, Platform 35, Build-Tools 35.0.0 y platform-tools) en `C:\CyberBuildTools`; el
+wrapper de Gradle 8.9 bajó el resto de dependencias. `android\PagoMovilForwarder\compilar.ps1`
+reproduce la compilación. Resultado: `artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`
+(830.531 bytes), `package=com.cybermanager.pagomovilforwarder`, `minSdk=26`, `targetSdk=35`,
+firmada con esquema v2 (certificado de depuración de Android) y SHA-256
+`462F56EE239DAB42AECB1C7878E50189F91B90F347220E9E9B01295750C1B9B8`. Verificado con `apksigner`
+y `aapt dump badging`. Queda pendiente instalarla en un móvil real, conceder el permiso y probar con
+notificaciones reales de Banesco u otro banco venezolano. Se distribuye como APK directa; Google Play
+trata este permiso como sensible.
 
 ---
 
@@ -2618,7 +2624,7 @@ banco venezolano. Se distribuye como APK directa; Google Play trata este permiso
 9. Configurar el reenviador de SMS o correo de Pago Móvil con la dirección
    `/api/pagos-movil/ingest` y el token de *Pago Móvil → Configuración*, y probar con un aviso real
    de Banesco antes de usar el módulo en producción.
-10. Instalar Android SDK/JDK 17, compilar `android\PagoMovilForwarder`, instalar la APK en un móvil
+10. Instalar la APK ya compilada (`artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`) en un móvil
     real, conceder *Acceso a notificaciones* y validar el reenvío con notificaciones de banca real.
 
 ---

@@ -13,17 +13,26 @@ copia y envía; no guarda credenciales del banco ni abre su app.
 
 ## Compilación
 
-Desde esta carpeta:
+En este equipo las herramientas ya están descargadas en `C:\CyberBuildTools`
+(JDK 17 Temurin, Android SDK Platform 35, Build-Tools 35.0.0 y platform-tools). Para recompilar:
 
 ```powershell
-.\gradlew.bat assembleDebug
+.\compilar.ps1
 ```
 
-El APK queda en:
+El script fija `JAVA_HOME`/`ANDROID_HOME`, genera `local.properties`, ejecuta Gradle y copia la APK
+a `artifacts\CyberManager-PagoMovilForwarder-1.0.0.apk`. Si las herramientas están en otra ruta,
+ajuste las variables `$jdk` y `$sdk` al inicio del script.
+
+La APK ya compilada también queda en:
 
 ```text
 app\build\outputs\apk\debug\app-debug.apk
 ```
+
+SHA-256 de la APK 1.0.0: `462F56EE239DAB42AECB1C7878E50189F91B90F347220E9E9B01295750C1B9B8`.
+Está firmada con el certificado de depuración de Android (válido para uso interno); para distribuirla
+a terceros conviene generar un keystore propio y firmar un build `release`.
 
 Para instalarlo por cable con `adb`:
 
