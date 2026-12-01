@@ -151,8 +151,8 @@ function Write-ProjectVersion([string]$Path, [string]$Value) {
     $content = @"
 <Project>
   <!--
-    Versión de todos los ensamblados. ``scripts/build-installer.ps1`` incrementa la
-    versión menor y reinicia el patch (1.1.1 -> 1.2.0) en cada empaquetado.
+    Version de todos los ensamblados. ``scripts/build-installer.ps1`` incrementa la
+    version menor y reinicia el patch (1.1.1 -> 1.2.0) en cada empaquetado.
   -->
   <PropertyGroup>
     <CyberManagerVersion>$Value</CyberManagerVersion>

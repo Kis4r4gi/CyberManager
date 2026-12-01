@@ -203,7 +203,11 @@ mantienen las **dos versiones más recientes**: las anteriores se retiran de Git
 
 **Caja y ventas**
 
-- Apertura y cierre de caja con fondo, arqueo, esperado, contado y diferencia.
+- Apertura y cierre de caja con fondo, arqueo, esperado, contado y diferencia. El servidor cierra
+  automáticamente al llegar la medianoche local (12:00 a. m.) cualquier turno del día anterior que
+  siga abierto: usa lo esperado como contado, deja diferencia cero y lo marca con la nota
+  «Cierre automático al llegar la medianoche». Si el servicio estuvo apagado, recupera el cierre al
+  arrancar; un cierre manual simultáneo prevalece sobre el automático.
 - Ventas de productos, tiempo y consumos de sesión.
 - Formas de pago: efectivo en bolívares, efectivo en dólares, tarjeta, transferencia,
   **Pago Móvil**, **Biopago**, saldo del cliente, mixto y pendiente (cargado a la sesión).
@@ -230,6 +234,8 @@ mantienen las **dos versiones más recientes**: las anteriores se retiran de Git
 - **Buscador de tickets**: la vista *Buscar tickets* (disponible también para cajeros) localiza
   comprobantes antiguos por número, rango de fechas, cliente/RIF, producto y estado; muestra USD,
   Bs, equipo y forma de pago, y permite **Ver** el detalle o **Imprimir** el ticket otra vez.
+  También se abre la consulta con **doble clic** sobre cualquier fila (salvo sobre los botones
+  de la columna de acciones).
 - **Cierre de ventas detallado**: el cierre diario, el ticket y el correo incluyen **todos los
   productos vendidos con sus cantidades**, no solo un resumen de los más vendidos.
 - Facturación venezolana: RIF del negocio y del cliente, IVA desglosado, numeración de facturas

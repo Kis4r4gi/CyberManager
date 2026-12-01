@@ -1,6 +1,6 @@
 # Estado del proyecto y continuación automática
 
-> Última actualización: 2026-11-30
+> Última actualización: 2026-12-01
 > Este archivo permite retomar el trabajo exactamente donde quedó. Léalo completo antes de continuar.
 
 ## Objetivo
@@ -15,9 +15,9 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. Los instaladores **1.6.1** están generados en `dist\` y `artifacts\`
+arquitectura al instalar. Los instaladores **1.7.0** están generados en `dist\` y `artifacts\`
 (servidor, estación y agente x64), con release publicada en GitHub. En `artifacts` y en GitHub se
-conservan solo **1.6.1 y 1.6.0**. En este equipo no hay una
+conservan solo **1.7.0 y 1.6.1**. En este equipo no hay una
 instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva la carpeta `Server` con la
 base de datos y sus respaldos, pero no los binarios ni `appsettings.json`, y no hay proceso ni tarea
 programada. La limpieza autorizada eliminó 125 carpetas de despliegues anteriores, 11 zips de agente
@@ -81,6 +81,27 @@ La limpieza **no toca** la base de datos, `Server\respaldos`, `appsettings.json`
 nuevo. El script se probó con `-WhatIf` sobre la instalación real y con una carpeta temporal: borra
 todas las carpetas de despliegue y los `*.old`, y conserva los archivos normales. La limpieza manual
 autorizada liberó 50,77 GB en `C:\CyberManager`.
+
+### Cierre automático de caja y consulta rápida de tickets (1.7.0, 2026-12-01)
+
+- `CashAutoCloseWorker` se registra como hosted service del servidor y revisa cada **30 segundos**.
+  Calcula la medianoche del día local actual, la convierte a UTC y cierra todas las sesiones de caja
+  abiertas que empezaron antes de ese instante (no solo `PRINCIPAL`, sino todas las terminales).
+  El contado se fija al esperado calculado con los movimientos, la diferencia queda en cero y se
+  añade la nota «Cierre automático al llegar la medianoche». El responsable del cierre es quien abrió
+  el turno, para no depender de un usuario del sistema.
+- El cierre es idempotente y seguro ante concurrencia: `CashService.AutoCloseStaleAsync` actualiza
+  solo las filas que siguen con `IsOpen = true`, de modo que un cierre manual que ocurra al mismo
+  tiempo no se sobrescribe. Al reiniciar el servidor se recuperan los turnos que quedaron abiertos
+  mientras estuvo apagado. Las cajas abiertas en el día actual no se tocan.
+- En `TicketsView`, un **doble clic** en una fila del buscador abre el mismo diálogo de consulta que
+  el botón **Ver**; se ignora si el doble clic recae sobre **Ver** o **Imprimir** para no abrir
+  varios diálogos.
+
+**Verificación:** `dotnet build CyberManager.sln -c Release` terminó con **0 errores y 0
+advertencias**. `scripts\build-installer.ps1 -SkipVncDownload` publicó x64/x86 y generó los
+instaladores 1.7.0 con Inno Setup; el manifiesto de `ClientUpdate` quedó en **1.7.0** con los hashes
+del cliente y del agente. En `artifacts` se conservan solo las versiones 1.7.0 y 1.6.1.
 
 ---
 
@@ -2650,20 +2671,20 @@ trata este permiso como sensible.
   `build-installer.ps1` llama a `scripts\limpiar-artifacts.ps1` y elimina automáticamente las
   versiones locales más antiguas; `scripts\limpiar-releases.ps1` hace lo mismo en GitHub.
   Limpieza aplicada el 2026-11-30: 12 instaladores antiguos eliminados en `artifacts` (2,86 GB).
-  GitHub ya estaba en el límite: solo `v1.6.1` y `v1.6.0`.
-- Release actual: **v1.6.1**
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.1>) con
-  `CyberManager-Servidor-1.6.1.exe` (442,3 MB), `CyberManager-Estacion-1.6.1.exe` (144 MB) y
-  `CyberManager-Agente-1.6.1-x64.zip` (34 MB) y
+  GitHub quedó en el límite: solo `v1.7.0` y `v1.6.1` (los tags históricos se conservan).
+- Release actual: **v1.7.0**
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.7.0>) con
+  `CyberManager-Servidor-1.7.0.exe` (436,9 MB), `CyberManager-Estacion-1.7.0.exe` (144 MB),
+  `CyberManager-Agente-1.7.0-x64.zip` (34 MB) y
   `CyberManager-PagoMovilForwarder-1.1.0.apk` (816 KB). SHA-256: servidor
-  `D2133A251104698B5DFB578CDDA73194664FCE3E3107FD94EB436EB8A9C85B86`, estación
-  `88E4D6DD57306BAE0359631B741641AE8325609546FBE8FFD22AD00902F2A133`, agente
-  `E7C9A956EAAA1282B8DFCA99BE29459D5FE1A26FDB472B042012BDA1BE4A9B59` y APK
+  `37D78E30209FD5C6CD2667110198F38671F383D2EC45C35B07ECDA4CEDDBB0E1`, estación
+  `5972B62AEAFEF23DB4B92E49190291EFA50BDA0F4DB148A95C29B8ECFBD10763`, agente
+  `12A9B6C070C67B335477FF84D9AF675DC973E28E52E2465443CADC93B8F23EE2` y APK
   `7B3C5EF48B4C841FBA91FC86C5AE586243496E69EFE77C330C459C0EC7DFB2F6`.
-- La release anterior es `v1.6.0`
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.0>) con
-  `CyberManager-Servidor-1.6.0.exe`, `CyberManager-Estacion-1.6.0.exe` y
-  `CyberManager-Agente-1.6.0-x64.zip`.
+- La release anterior es `v1.6.1`
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.1>) con
+  `CyberManager-Servidor-1.6.1.exe`, `CyberManager-Estacion-1.6.1.exe`,
+  `CyberManager-Agente-1.6.1-x64.zip` y `CyberManager-PagoMovilForwarder-1.1.0.apk`.
 - La release 1.4.1
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.1>) con
   `CyberManager-Servidor-1.4.1.exe`, `CyberManager-Estacion-1.4.1.exe` y

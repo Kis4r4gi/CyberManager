@@ -114,6 +114,7 @@ builder.Services.AddSingleton<SecretProtector>();
 builder.Services.AddSingleton<HotspotProviderFactory>();
 builder.Services.AddHttpClient("hotspot", c => c.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddHostedService<HotspotMaintenanceWorker>();
+builder.Services.AddHostedService<CashAutoCloseWorker>();
 
 builder.Services.AddScoped<PrintService>();
 builder.Services.AddScoped<InvoiceService>();

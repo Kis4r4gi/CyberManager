@@ -54,6 +54,13 @@ public sealed class TicketsView : UserControl, IRefreshable
             Kit.ActionCol("Ticket", "Imprimir", OnPrint, width: 95));
         _grid.IsReadOnly = true;
         _grid.SelectionMode = DataGridSelectionMode.Single;
+        // Doble clic en cualquier fila consulta el ticket, igual que el botón «Ver».
+        // Se ignora si el doble clic recae sobre los botones de la columna de acciones.
+        _grid.MouseDoubleClick += (_, e) =>
+        {
+            if (e.OriginalSource is Button) return;
+            ViewSale(_grid.SelectedItem as SaleDto);
+        };
 
         // PageHeader reserva la columna derecha para unas pocas acciones. Una barra de
         // filtros completa allí exprime el subtítulo hasta hacerlo enorme y empuja la
@@ -136,8 +143,11 @@ public sealed class TicketsView : UserControl, IRefreshable
     }
 
     private void OnView(object sender, RoutedEventArgs e)
+        => ViewSale((e.OriginalSource as FrameworkElement)?.DataContext as SaleDto);
+
+    private void ViewSale(SaleDto? sale)
     {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is not SaleDto sale) return;
+        if (sale is null) return;
 
         _ = Ui.Run(async () =>
         {

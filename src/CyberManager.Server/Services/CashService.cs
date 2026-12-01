@@ -137,6 +137,54 @@ public class CashService
         return await ToDtoAsync(cs);
     }
 
+    /// <summary>
+    /// Cierra los turnos que quedaron abiertos antes de la medianoche local. Lo usa el
+    /// worker automático: compara en UTC para no depender de la zona horaria de SQLite
+    /// y actualiza solo las filas que siguen abiertas, de modo que un cierre manual
+    /// simultáneo no se sobrescriba. Devuelve los ids realmente cerrados.
+    /// </summary>
+    public async Task<List<int>> AutoCloseStaleAsync(DateTime beforeUtc, CancellationToken ct = default)
+    {
+        var stale = await _db.CashSessions.AsNoTracking()
+            .Where(x => x.IsOpen && x.OpenedUtc < beforeUtc)
+            .Select(x => new { x.Id, x.OpenedByUserId, x.OpeningAmount, x.OpeningExchangeRate, x.Notes })
+            .ToListAsync(ct);
+
+        if (stale.Count == 0) return new List<int>();
+
+        var rate = await _rates.GetRateAsync();
+        var closed = new List<int>();
+
+        foreach (var session in stale)
+        {
+            var movements = await _db.CashMovements.AsNoTracking()
+                .Where(m => m.CashSessionId == session.Id)
+                .ToListAsync(ct);
+
+            var expected = ExpectedAmount(session.OpeningAmount, movements);
+            const string note = "Cierre automático al llegar la medianoche.";
+            var notes = string.IsNullOrWhiteSpace(session.Notes)
+                ? note
+                : session.Notes + Environment.NewLine + note;
+
+            var affected = await _db.CashSessions
+                .Where(x => x.Id == session.Id && x.IsOpen)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.IsOpen, false)
+                    .SetProperty(x => x.ClosingAmount, expected)
+                    .SetProperty(x => x.ExpectedAmount, expected)
+                    .SetProperty(x => x.Difference, 0m)
+                    .SetProperty(x => x.ClosingExchangeRate, rate > 0 ? rate : session.OpeningExchangeRate)
+                    .SetProperty(x => x.ClosedUtc, DateTime.UtcNow)
+                    .SetProperty(x => x.ClosedByUserId, session.OpenedByUserId)
+                    .SetProperty(x => x.Notes, notes), ct);
+
+            if (affected > 0) closed.Add(session.Id);
+        }
+
+        return closed;
+    }
+
     public async Task<List<CashReportRow>> HistoryAsync(DateTime from, DateTime to)
     {
         var sessions = await _db.CashSessions.AsNoTracking()
