@@ -15,11 +15,11 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. Los instaladores **1.5.0** están generados en `dist\` y `artifacts\`
+arquitectura al instalar. Los instaladores **1.6.0** están generados en `dist\` y `artifacts\`
 (servidor, estación y agente x64), con release publicada en GitHub. En este equipo no hay una
 instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva los respaldos y la carpeta
 `Server` con la base de datos, pero no los binarios ni `appsettings.json`, y no hay proceso ni tarea
-programada. La verificación de la versión 1.5.0 se hizo con un servidor y una base temporales. Los
+programada. La verificación de la versión 1.6.0 se hizo con un servidor y una base temporales. Los
 equipos de la red siguen resolviendo el servidor por descubrimiento cuando esté instalado.
 
 Los fondos y los videos promocionales se administran en una única sección, **Sistema → Fondos y
@@ -36,6 +36,23 @@ La subida y descarga de videos promocionales se hace ahora en bloques (sin carga
 completo en memoria) y con un cliente HTTP de larga duración, para que un video de más de 100 MB
 no cuelgue la consola ni impida que arranque automáticamente en el terminal bloqueado. El límite
 por video pasó de 300 MB a 120 MB.
+
+### Cliente oculto hasta encontrar el servidor (1.6.0, 2026-11-30)
+
+El cliente arranca **oculto y sin bloquear** el equipo. Solo muestra la pantalla de bloqueo cuando
+el servidor responde con el estado del equipo; así el local se puede abrir y los PC usar antes de
+encender el servidor y la caja. Si el servidor deja de responder durante más de **60 segundos**
+(margen que cubre reinicios breves), el cliente cierra la pantalla de bloqueo y queda oculto en
+segundo plano; una sesión pagada en curso se mantiene visible, sin bloquear. Al volver el servidor,
+se aplica de nuevo su estado y el equipo se bloquea o desbloquea según corresponda. El respaldo
+local nunca restaura un bloqueo sin servidor: solo reanuda una sesión pagada ya en curso.
+
+**Verificación:** compilación del cliente con 0 errores y 0 advertencias. Con un servidor y una
+base temporales en el puerto 5099 y un equipo de prueba: servidor apagado → el cliente queda
+oculto (`0` ventanas visibles) y registra «cliente oculto y equipo sin bloquear»; servidor
+encendido → aparece una ventana visible «CyberManager - Equipo bloqueado»; servidor detenido con
+el cliente bloqueado → a los 60 segundos la ventana desaparece (`0` ventanas); servidor encendido
+de nuevo → vuelve la pantalla de bloqueo (`1` ventana).
 
 ---
 
@@ -79,6 +96,11 @@ Credenciales demo: `admin` / `admin123` y `cajero` / `cajero123`.
   Core Audio, el monitor `WM_SYSCOMMAND` y el bloqueo de entrada hooks de bajo nivel; los comandos
   se enrutan al cliente interactivo, mientras apagado/reinicio/cierre de sesión siguen en el
   agente de Windows.
+- **Cliente oculto hasta encontrar el servidor**: el cliente arranca sin ventanas y no bloquea el
+  equipo. Solo aplica la pantalla de bloqueo cuando el servidor responde con el estado del equipo.
+  Si el servidor no responde durante más de 60 segundos, se oculta y libera el equipo para la
+  apertura; al volver el servidor, aplica de nuevo su estado. Una sesión pagada en curso se
+  mantiene visible y sin bloquear mientras el servidor no responde.
 - Sesiones prepago, postpago y cortesía; pausar, reanudar, extender, transferir y finalizar.
 - Paquetes de tiempo con minutos de bono, seleccionables al iniciar la sesión; el paquete cobra
   su precio por adelantado y suma los minutos de bono. Reservas y clientes con saldo.
@@ -2562,14 +2584,18 @@ un aviso real de Banesco.
 - Para publicar una versión nueva: recompilar con `scripts/build-installer.ps1`, confirmar el
   cambio de `version.props` y ejecutar
   `gh release create v<versión> --target main artifacts/CyberManager-Servidor-<versión>.exe artifacts/CyberManager-Estacion-<versión>.exe`.
-- Release actual: **v1.5.0**
+- Release actual: **v1.6.0**
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.0>) con
+  `CyberManager-Servidor-1.6.0.exe` (442,3 MB), `CyberManager-Estacion-1.6.0.exe` (144 MB) y
+  `CyberManager-Agente-1.6.0-x64.zip` (34 MB). SHA-256: servidor
+  `D0A1B40295C2D75A3911AF6620154BE80F3E41DB7878D3CA228B427C83FB5709`, estación
+  `AECDDCAD5A8309E7182AD62FD0FE10D921F9AE056BEA6833A17F81AEA5E8BD43` y agente
+  `8C64B36C5F632F7CB31554AD1F65811A7F313E05B5A21162168B18626B2AB3AC`.
+- La release anterior es `v1.5.0`
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.5.0>) con
-  `CyberManager-Servidor-1.5.0.exe` (442,3 MB), `CyberManager-Estacion-1.5.0.exe` (144 MB) y
-  `CyberManager-Agente-1.5.0-x64.zip` (34 MB). SHA-256: servidor
-  `C3E3951811E8EFC45B7F94B7F17E747AE3331ACCB2B21D848E1F41A24C5ACD4F`, estación
-  `DB3B62C88294A422636D367C284113EEECEEFC9808352D83677BB5A31224490A` y agente
-  `8B911AEB2E7B21EED3872E5E373FF5C8039A2D4ECB8304E3B5343977265BF609`.
-- La release anterior es `v1.4.1`
+  `CyberManager-Servidor-1.5.0.exe`, `CyberManager-Estacion-1.5.0.exe` y
+  `CyberManager-Agente-1.5.0-x64.zip`.
+- La release 1.4.1
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.1>) con
   `CyberManager-Servidor-1.4.1.exe`, `CyberManager-Estacion-1.4.1.exe` y
   `CyberManager-Agente-1.4.1-x64.zip`.

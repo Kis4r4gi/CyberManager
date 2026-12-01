@@ -4,6 +4,6 @@
     versión menor y reinicia el patch (1.1.1 -> 1.2.0) en cada empaquetado.
   -->
   <PropertyGroup>
-    <CyberManagerVersion>1.5.0</CyberManagerVersion>
+    <CyberManagerVersion>1.6.0</CyberManagerVersion>
   </PropertyGroup>
 </Project>

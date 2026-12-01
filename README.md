@@ -564,6 +564,14 @@ Después de instalar:
 4. En la página final también puede marcar **Abrir CyberManager Cliente** para iniciar el cliente
    de inmediato, sin esperar al siguiente inicio de sesión.
 
+> **Arranque oculto y bloqueo por servidor.** El cliente se inicia sin ventanas y solo muestra la
+> pantalla de bloqueo cuando el servidor responde con el estado del equipo. Si el servidor todavía
+> no está encendido —por ejemplo durante la apertura del local— el cliente permanece oculto y el
+> equipo queda libre para trabajar. Si el servidor deja de responder por más de **60 segundos**, el
+> cliente también se oculta y libera el equipo; al volver el servidor, vuelve a aplicar su estado y
+> bloquea lo que corresponda. Una sesión pagada en curso se mantiene visible y sin bloquear mientras
+> el servidor no responde.
+
 ### Desinstalación
 
 Use **Configuración → Instalación**, el acceso directo **Desinstalar todo CyberManager** o el

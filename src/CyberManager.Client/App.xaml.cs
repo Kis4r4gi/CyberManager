@@ -35,6 +35,9 @@ public partial class App : Application
     private OrderWindow? _orderWindow;
     private InputBlocker? _inputBlocker;
     private bool _forcedLock;
+    private bool _hiddenMode;
+    private bool _offlineApplied;
+    private DateTime _lastServerResponseUtc;
     private bool _shuttingDown;
     private bool _running;
     private bool _restarting;
@@ -51,6 +54,13 @@ public partial class App : Application
 
     private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromMinutes(3) };
     private readonly SemaphoreSlim _agentInstallGate = new(1, 1);
+
+    /// <summary>
+    /// Margen sin respuesta del servidor antes de ocultar el cliente y liberar el
+    /// equipo. Cubre reinicios breves del servidor; al agotarse, el equipo queda
+    /// utilizable para la apertura hasta que el servidor vuelva a responder.
+    /// </summary>
+    private static readonly TimeSpan ServerGrace = TimeSpan.FromSeconds(60);
 
     /// <summary>Procesos que nunca se deben cerrar por una orden remota.</summary>
     private static readonly HashSet<string> ProtectedProcesses = new(StringComparer.OrdinalIgnoreCase)
@@ -514,6 +524,12 @@ public partial class App : Application
 
     private async Task StopAsync()
     {
+        // Al reiniciar o reconfigurar la estación se vuelve a esperar al servidor:
+        // el equipo no queda bloqueado por un estado viejo.
+        _offlineApplied = false;
+        _hiddenMode = false;
+        _lastServerResponseUtc = DateTime.MinValue;
+
         _pollTimer?.Stop();
         _pollTimer = null;
 
@@ -576,23 +592,42 @@ public partial class App : Application
         try
         {
             var state = await Api.StateAsync();
+            _lastServerResponseUtc = DateTime.UtcNow;
+
+            if (_offlineApplied)
+            {
+                _offlineApplied = false;
+                ClientLog.Info("Servidor disponible: la estación vuelve a aplicar el estado del servidor.");
+            }
+
             State = state;
             ApplyState(state);
             SessionBackupService.Save(state);
         }
         catch
         {
-            // Sin conexión con el servidor: si el equipo acaba de iniciar, se
-            // restaura el último tiempo guardado para no perder la sesión.
             if (State is null)
             {
                 var restored = SessionBackupService.TryRestore(Config.StationId);
-                if (restored is not null)
+                if (restored is not null && restored.Session is not null && !restored.Locked &&
+                    restored.Session.Status != SessionStatus.Paused)
                 {
+                    // Solo se reanuda una sesión pagada ya en curso; nunca se
+                    // restaura un bloqueo sin servidor.
                     State = restored;
                     ApplyState(restored);
                     _barWindow?.ShowRestoredBackup();
                 }
+            }
+
+            // Pasado el margen de gracia (reinicio breve del servidor incluido), el
+            // cliente deja de bloquear: queda oculto y el equipo se puede usar para
+            // la apertura aunque el servidor y la caja todavía no estén encendidos.
+            if (DateTime.UtcNow - _lastServerResponseUtc >= ServerGrace &&
+                !_offlineApplied)
+            {
+                _offlineApplied = true;
+                GoOffline();
             }
 
             // La dirección guardada dejó de responder: puede que el servidor tenga
@@ -776,6 +811,7 @@ public partial class App : Application
     private void SetLocked(bool locked, StationClientStateDto? state)
     {
         if (_shuttingDown) return;
+        _hiddenMode = false;
         IsLocked = locked;
 
         if (locked)
@@ -786,6 +822,57 @@ public partial class App : Application
         {
             ShowBar(state);
         }
+    }
+
+    /// <summary>
+    /// Sin servidor disponible, el cliente no muestra ventanas ni bloquea el equipo:
+    /// queda oculto en segundo plano y sigue buscando al servidor. El bloqueo recién
+    /// se aplica cuando el servidor responde con el estado de la estación.
+    /// </summary>
+    private void EnterHiddenMode()
+    {
+        if (_hiddenMode) return;
+        _hiddenMode = true;
+        IsLocked = false;
+        _forcedLock = false;
+        SetInputBlocked(false);
+        CloseOrder();
+        _mediaSwitchTimer.Stop();
+        _wallpapers.SetLocked(false);
+        _promos.SetLocked(false);
+
+        if (_lockWindow is not null)
+        {
+            _lockWindow.SetKeyboardBlocked(false);
+            _lockWindow.AllowClose = true;
+            _lockWindow.Close();
+            _lockWindow = null;
+        }
+
+        if (_barWindow is not null)
+        {
+            _barWindow.Hide();
+        }
+
+        ClientLog.Info("Servidor no disponible: cliente oculto y equipo sin bloquear.");
+    }
+
+    /// <summary>
+    /// Se alcanzó el margen sin respuesta del servidor. Si hay una sesión en curso,
+    /// se deja visible sin bloquear para no interrumpirla; si no, el cliente se
+    /// oculta por completo. Cuando el servidor vuelve, su estado manda otra vez.
+    /// </summary>
+    private void GoOffline()
+    {
+        if (State?.Session is { } session && session.Status != SessionStatus.Paused)
+        {
+            _forcedLock = false;
+            SetLocked(false, State);
+            ClientLog.Info("Sin servidor: la sesión en curso sigue visible y el equipo no se bloquea.");
+            return;
+        }
+
+        EnterHiddenMode();
     }
 
     private void ShowLock(StationClientStateDto? state)
