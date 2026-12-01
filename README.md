@@ -1116,6 +1116,24 @@ El paquete se genera automáticamente con `scripts\build-installer.ps1` a partir
 `dist\<arch>\Client` y queda en `dist\<arch>\Server\ClientUpdate`, que el instalador del servidor
 copia a `C:\CyberManager\Servidor\Server\ClientUpdate`.
 
+### Limpieza automática de la instalación
+
+Cada instalación o actualización deja la carpeta limpia:
+
+- El instalador elimina los binarios de versiones anteriores (`*.dll`, `*.exe`, `*.pdb`,
+  `*.deps.json`, `*.runtimeconfig.json` y la carpeta `runtimes`) de `Server`, `Admin`, `Client` y
+  `Agent` antes de copiar el payload nuevo.
+- El script `scripts\limpiar-instalacion.ps1` borra los archivos `*.old` y las carpetas de respaldo
+  de despliegues anteriores (`_server-pre-*`, `_admin-pre-*`, `_bin-pre-*`,
+  `_clientupdate-pre-*`, `_clientupdate-*` y `_preupdate_*`).
+- El cliente y el agente eliminan sus carpetas temporales de descarga
+  (`%TEMP%\CyberManager\ClientUpdate`, `AgentInstall` y `AgentClientUpdate`) al terminar cada
+  intento de actualización, con éxito o con error.
+
+La limpieza **no toca** la base de datos, la carpeta `respaldos`, `appsettings.json`, `wwwroot` ni
+`ClientUpdate`. Los respaldos automáticos de la base siguen su propia retención configurada en la
+consola.
+
 ---
 
 ## Inicio automático del cliente

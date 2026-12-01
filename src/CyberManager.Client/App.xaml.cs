@@ -411,6 +411,7 @@ public partial class App : Application
         if (agentDir is null) return;
 
         await _agentInstallGate.WaitAsync();
+        string? workDir = null;
         try
         {
             if (await AgentInstaller.IsInstalledAsync(agentDir, manifest.AgentSha256!)) return;
@@ -418,7 +419,7 @@ public partial class App : Application
             var serverUrl = Api?.BaseUrl ?? Config.ServerUrl;
             var version = string.IsNullOrWhiteSpace(manifest.AgentVersion)
                 ? manifest.Version : manifest.AgentVersion!;
-            var workDir = Path.Combine(Path.GetTempPath(), "CyberManager", "AgentInstall", version);
+            workDir = Path.Combine(Path.GetTempPath(), "CyberManager", "AgentInstall", version);
 
             ClientLog.Info($"Instalando agente {version} para el equipo {Config.StationId}...");
             var staging = await ClientUpdateInstaller.DownloadAgentAndExtractAsync(
@@ -443,6 +444,7 @@ public partial class App : Application
         }
         finally
         {
+            ClientUpdateInstaller.CleanupWorkDir(workDir);
             _agentInstallGate.Release();
         }
     }
@@ -455,9 +457,10 @@ public partial class App : Application
         var clientDir = ClientUpdateInstaller.ResolveClientDir();
         if (clientDir is null) return;
 
+        string? workDir = null;
         try
         {
-            var workDir = Path.Combine(Path.GetTempPath(), "CyberManager", "ClientUpdate",
+            workDir = Path.Combine(Path.GetTempPath(), "CyberManager", "ClientUpdate",
                 manifest.Version);
             var staging = await ClientUpdateInstaller.DownloadAndExtractAsync(
                 Api?.BaseUrl ?? Config.ServerUrl, manifest, workDir, UpdateHttp, CancellationToken.None);
@@ -471,6 +474,10 @@ public partial class App : Application
         catch
         {
             // Sin permisos de escritura el agente aplicará la actualización.
+        }
+        finally
+        {
+            ClientUpdateInstaller.CleanupWorkDir(workDir);
         }
     }
 

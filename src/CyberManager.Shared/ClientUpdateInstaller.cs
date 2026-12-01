@@ -112,8 +112,7 @@ public static class ClientUpdateInstaller
         try
         {
             // Restos de una actualización anterior que ya no están en uso.
-            foreach (var old in Directory.GetFiles(installDir, "*.old", SearchOption.AllDirectories))
-                TryDelete(old);
+            CleanupOldFiles(installDir);
 
             foreach (var source in Directory.GetFiles(stagingDir, "*", SearchOption.AllDirectories))
             {
@@ -161,5 +160,64 @@ public static class ClientUpdateInstaller
     public static void TryDelete(string path)
     {
         try { if (File.Exists(path)) File.Delete(path); } catch { /* en uso */ }
+    }
+
+    /// <summary>
+    /// Borra los archivos <c>*.old</c> que quedaron de una sustitución anterior.
+    /// Si alguno sigue en uso se omite sin interrumpir la actualización.
+    /// </summary>
+    public static void CleanupOldFiles(string installDir)
+    {
+        try
+        {
+            if (!Directory.Exists(installDir)) return;
+            foreach (var old in Directory.EnumerateFiles(installDir, "*.old",
+                         SearchOption.AllDirectories))
+                TryDelete(old);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // La carpeta puede estar en uso; se reintenta en la próxima actualización.
+        }
+    }
+
+    /// <summary>
+    /// Borra la carpeta de trabajo de la actualización y las de versiones
+    /// anteriores que hayan quedado descargadas. Se llama al terminar, con éxito
+    /// o con error, para que <c>%TEMP%\CyberManager</c> no crezca sin control.
+    /// </summary>
+    public static void CleanupWorkDir(string? workDir)
+    {
+        if (string.IsNullOrWhiteSpace(workDir)) return;
+
+        var clean = workDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parent = Path.GetDirectoryName(clean);
+        if (!string.IsNullOrEmpty(parent))
+        {
+            try
+            {
+                if (Directory.Exists(parent))
+                {
+                    foreach (var dir in Directory.EnumerateDirectories(parent))
+                    {
+                        if (!string.Equals(Path.GetFullPath(dir), Path.GetFullPath(clean),
+                                StringComparison.OrdinalIgnoreCase))
+                            TryDeleteDirectory(dir);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Otra versión puede estar en uso; se reintenta en la próxima.
+            }
+        }
+
+        TryDeleteDirectory(clean);
+    }
+
+    public static void TryDeleteDirectory(string path)
+    {
+        try { if (Directory.Exists(path)) Directory.Delete(path, true); }
+        catch { /* en uso o sin permisos */ }
     }
 }

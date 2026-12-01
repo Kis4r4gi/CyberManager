@@ -68,6 +68,8 @@ spanish.UninstallAll=Desinstalar todo CyberManager
 english.UninstallAll=Uninstall all CyberManager
 spanish.RegisteringClient=Registrando el inicio elevado del cliente...
 english.RegisteringClient=Registering the elevated client startup...
+spanish.Cleaning=Limpiando archivos de versiones anteriores...
+english.Cleaning=Cleaning up files from previous versions...
 spanish.RemoteGroup=Control remoto (opcional):
 english.RemoteGroup=Remote control (optional):
 spanish.InstallVncServer=Instalar TightVNC (servidor VNC) para control remoto
@@ -129,6 +131,23 @@ Type: files; Name: "{app}\Client\Microsoft.DiaSymReader.Native.amd64.dll"; Check
 Type: files; Name: "{app}\Client\mscordaccore_amd64_*.dll"; Check: IsX86InstallMode
 Type: files; Name: "{app}\Agent\Microsoft.DiaSymReader.Native.amd64.dll"; Check: IsX86InstallMode
 Type: files; Name: "{app}\Agent\mscordaccore_amd64_*.dll"; Check: IsX86InstallMode
+; Limpieza de versiones anteriores. Se eliminan solo los binarios que el
+; instalador vuelve a copiar; la configuración del agente (appsettings.json y
+; agent.installed) y la configuración local del cliente no se tocan.
+Type: files; Name: "{app}\Client\*.old"
+Type: files; Name: "{app}\Client\*.dll"
+Type: files; Name: "{app}\Client\*.exe"
+Type: files; Name: "{app}\Client\*.pdb"
+Type: files; Name: "{app}\Client\*.deps.json"
+Type: files; Name: "{app}\Client\*.runtimeconfig.json"
+Type: filesandordirs; Name: "{app}\Client\runtimes"
+Type: files; Name: "{app}\Agent\*.old"
+Type: files; Name: "{app}\Agent\*.dll"
+Type: files; Name: "{app}\Agent\*.exe"
+Type: files; Name: "{app}\Agent\*.pdb"
+Type: files; Name: "{app}\Agent\*.deps.json"
+Type: files; Name: "{app}\Agent\*.runtimeconfig.json"
+Type: filesandordirs; Name: "{app}\Agent\runtimes"
 ; El cliente ya no se inicia desde la carpeta Inicio: ahora lo hace una tarea
 ; programada con permisos elevados. Se quita el acceso directo de versiones anteriores.
 Type: files; Name: "{commonstartup}\CyberManager Cliente.lnk"
@@ -151,6 +170,9 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoExit -E
 ; Inicio elevado: registra la tarea programada que abre el cliente con permisos de
 ; administrador sin mostrar el UAC en cada inicio de sesión.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\configurar-cliente.ps1"""; StatusMsg: "{cm:RegisteringClient}"; Flags: runhidden waituntilterminated; Tasks: startupclient
+; Limpia binarios *.old y respaldos de despliegues anteriores. No toca la
+; configuración del agente ni la del cliente.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\limpiar-instalacion.ps1"" -AppDir ""{app}"""; StatusMsg: "{cm:Cleaning}"; Flags: runhidden waituntilterminated
 ; Descubrimiento de red: el servidor localiza la estación y el agente por UDP
 ; (puertos 5092 y 5093) para asignarles ID y token sin configurarlos a mano.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$n='CyberManager Estación (descubrimiento)'; Remove-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue; New-NetFirewallRule -DisplayName $n -Direction Inbound -Action Allow -Protocol UDP -LocalPort 5092,5093 -Profile Any | Out-Null"""; StatusMsg: "Configurando el firewall para el descubrimiento..."; Flags: runhidden waituntilterminated

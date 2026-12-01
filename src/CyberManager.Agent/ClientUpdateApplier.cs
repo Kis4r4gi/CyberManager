@@ -62,9 +62,10 @@ public sealed class ClientUpdateApplier
         }
 
         await _gate.WaitAsync(ct);
+        string? workDir = null;
         try
         {
-            var workDir = Path.Combine(Path.GetTempPath(), "CyberManager", "AgentClientUpdate",
+            workDir = Path.Combine(Path.GetTempPath(), "CyberManager", "AgentClientUpdate",
                 manifest.Version);
             var staging = await ClientUpdateInstaller.DownloadAndExtractAsync(
                 options.ServerUrl, manifest, workDir, Http, ct);
@@ -92,6 +93,7 @@ public sealed class ClientUpdateApplier
         }
         finally
         {
+            ClientUpdateInstaller.CleanupWorkDir(workDir);
             _gate.Release();
         }
     }

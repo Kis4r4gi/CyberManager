@@ -66,6 +66,10 @@ public static class AgentInstaller
             var stop = await StopAndDeleteAsync();
             if (!stop.Ok) return stop;
 
+            // El servicio anterior ya está detenido: se pueden borrar los restos
+            // de instalaciones previas antes de copiar la versión nueva.
+            ClientUpdateInstaller.CleanupOldFiles(agentDir);
+
             foreach (var source in Directory.GetFiles(stagingDir, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(stagingDir, source);
@@ -109,6 +113,7 @@ public static class AgentInstaller
 
             File.WriteAllText(Path.Combine(agentDir, InstalledFile),
                 $"{version}{Environment.NewLine}{agentHash}{Environment.NewLine}");
+            ClientUpdateInstaller.CleanupOldFiles(agentDir);
             return (true, null);
         }
         catch (Exception ex)

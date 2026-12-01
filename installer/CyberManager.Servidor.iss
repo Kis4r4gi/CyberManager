@@ -60,6 +60,8 @@ spanish.StartServer=Iniciar el servidor ahora
 english.StartServer=Start the server now
 spanish.Configuring=Configurando el servidor...
 english.Configuring=Configuring the server...
+spanish.Cleaning=Limpiando archivos de versiones anteriores...
+english.Cleaning=Cleaning up files from previous versions...
 spanish.InstallingArch64=Se instalará la versión de 64 bits, adecuada para este equipo.
 english.InstallingArch64=The 64-bit version will be installed, which matches this computer.
 spanish.InstallingArch32=Se instalará la versión de 32 bits, adecuada para este equipo.
@@ -121,6 +123,23 @@ Type: files; Name: "{app}\Server\Microsoft.DiaSymReader.Native.amd64.dll"; Check
 Type: files; Name: "{app}\Server\mscordaccore_amd64_*.dll"; Check: IsX86InstallMode
 Type: files; Name: "{app}\Admin\Microsoft.DiaSymReader.Native.amd64.dll"; Check: IsX86InstallMode
 Type: files; Name: "{app}\Admin\mscordaccore_amd64_*.dll"; Check: IsX86InstallMode
+; Limpieza de versiones anteriores. Se eliminan solo los binarios que el
+; instalador vuelve a copiar; los datos del negocio (base, respaldos,
+; appsettings.json, wwwroot y ClientUpdate) no se tocan.
+Type: files; Name: "{app}\Server\*.old"
+Type: files; Name: "{app}\Server\*.dll"
+Type: files; Name: "{app}\Server\*.exe"
+Type: files; Name: "{app}\Server\*.pdb"
+Type: files; Name: "{app}\Server\*.deps.json"
+Type: files; Name: "{app}\Server\*.runtimeconfig.json"
+Type: filesandordirs; Name: "{app}\Server\runtimes"
+Type: files; Name: "{app}\Admin\*.old"
+Type: files; Name: "{app}\Admin\*.dll"
+Type: files; Name: "{app}\Admin\*.exe"
+Type: files; Name: "{app}\Admin\*.pdb"
+Type: files; Name: "{app}\Admin\*.deps.json"
+Type: files; Name: "{app}\Admin\*.runtimeconfig.json"
+Type: filesandordirs; Name: "{app}\Admin\runtimes"
 
 [Icons]
 Name: "{group}\CyberManager"; Filename: "{app}\Server\CyberManager.exe"; Parameters: "--launch-console"; WorkingDir: "{app}\Server"
@@ -134,6 +153,9 @@ Name: "{commonstartup}\CyberManager"; Filename: "{app}\Server\CyberManager.exe";
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\configurar-servidor.ps1"" -RegistrarTarea -AbrirFirewall"; StatusMsg: "{cm:Configuring}"; Flags: runhidden waituntilterminated; Tasks: serverstartup or firewall
+; Limpia binarios *.old y respaldos de despliegues anteriores. No toca la base,
+; la carpeta respaldos ni la configuración.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\limpiar-instalacion.ps1"" -AppDir ""{app}"""; StatusMsg: "{cm:Cleaning}"; Flags: runhidden waituntilterminated
 ; Visor TightVNC opcional: solo se instala si se marca la tarea de control remoto.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\instalar-vnc.ps1"" -Action Install -Mode Viewer -Component servidor -MsiPath ""{app}\vnc\tightvnc-2.8.90-gpl-setup-64bit.msi"""; StatusMsg: "{cm:InstallingVncViewer}"; Flags: runhidden waituntilterminated; Tasks: vncviewer; Check: IsX64InstallMode
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\instalar-vnc.ps1"" -Action Install -Mode Viewer -Component servidor -MsiPath ""{app}\vnc\tightvnc-2.8.90-gpl-setup-32bit.msi"""; StatusMsg: "{cm:InstallingVncViewer}"; Flags: runhidden waituntilterminated; Tasks: vncviewer; Check: IsX86InstallMode

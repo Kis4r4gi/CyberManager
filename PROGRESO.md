@@ -15,12 +15,14 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. Los instaladores **1.6.0** están generados en `dist\` y `artifacts\`
+arquitectura al instalar. Los instaladores **1.6.1** están generados en `dist\` y `artifacts\`
 (servidor, estación y agente x64), con release publicada en GitHub. En este equipo no hay una
-instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva los respaldos y la carpeta
-`Server` con la base de datos, pero no los binarios ni `appsettings.json`, y no hay proceso ni tarea
-programada. La verificación de la versión 1.6.0 se hizo con un servidor y una base temporales. Los
-equipos de la red siguen resolviendo el servidor por descubrimiento cuando esté instalado.
+instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva la carpeta `Server` con la
+base de datos y sus respaldos, pero no los binarios ni `appsettings.json`, y no hay proceso ni tarea
+programada. La limpieza autorizada eliminó 125 carpetas de despliegues anteriores, 11 zips de agente
+viejos y `_backups`, liberando **50,77 GB**; los 2,12 GB de respaldos de la base se conservaron. La
+verificación de la versión 1.6.0 se hizo con un servidor y una base temporales. Los equipos de la red
+siguen resolviendo el servidor por descubrimiento cuando esté instalado.
 
 Los fondos y los videos promocionales se administran en una única sección, **Sistema → Fondos y
 videos**, con pestañas independientes. En la pantalla bloqueada ambos se alternan: un fondo durante
@@ -53,6 +55,31 @@ oculto (`0` ventanas visibles) y registra «cliente oculto y equipo sin bloquear
 encendido → aparece una ventana visible «CyberManager - Equipo bloqueado»; servidor detenido con
 el cliente bloqueado → a los 60 segundos la ventana desaparece (`0` ventanas); servidor encendido
 de nuevo → vuelve la pantalla de bloqueo (`1` ventana).
+
+### Limpieza automática de la instalación (1.6.1, 2026-11-30)
+
+Cada actualización deja la carpeta limpia, sin acumular binarios ni carpetas de trabajo:
+
+- `ClientUpdateInstaller` y `AgentInstaller` borran los `*.old` antes y después de copiar la versión
+  nueva. El cliente y el agente eliminan `%TEMP%\CyberManager\ClientUpdate`,
+  `%TEMP%\CyberManager\AgentInstall` y `%TEMP%\CyberManager\AgentClientUpdate` al terminar, incluso
+  si la descarga falla.
+- Los instaladores Inno Setup eliminan los binarios de la versión anterior (`*.dll`, `*.exe`,
+  `*.pdb`, `*.deps.json`, `*.runtimeconfig.json` y `runtimes`) de `Server`, `Admin`, `Client` y
+  `Agent` antes de copiar el payload nuevo.
+- El nuevo script `installer\scripts\limpiar-instalacion.ps1` se ejecuta al final de ambos
+  instaladores. Borra los `*.old` restantes y las carpetas `_server-pre-*`, `_admin-pre-*`,
+  `_bin-pre-*`, `_clientupdate-pre-*`, `_clientupdate-*` y `_preupdate_*`. Acepta `-KeepBackups`
+  para conservar copias; por omisión no conserva ninguna.
+
+La limpieza **no toca** la base de datos, `Server\respaldos`, `appsettings.json`, `wwwroot` ni
+`ClientUpdate`. Los respaldos automáticos de la base siguen su propia retención.
+
+**Verificación:** compilación de la solución y publicación de los cuatro proyectos en x64 y x86 con
+0 errores y 0 advertencias; ambos instaladores 1.6.1 compilaron con Inno Setup e incluyen el script
+nuevo. El script se probó con `-WhatIf` sobre la instalación real y con una carpeta temporal: borra
+todas las carpetas de despliegue y los `*.old`, y conserva los archivos normales. La limpieza manual
+autorizada liberó 50,77 GB en `C:\CyberManager`.
 
 ---
 
@@ -2584,17 +2611,17 @@ un aviso real de Banesco.
 - Para publicar una versión nueva: recompilar con `scripts/build-installer.ps1`, confirmar el
   cambio de `version.props` y ejecutar
   `gh release create v<versión> --target main artifacts/CyberManager-Servidor-<versión>.exe artifacts/CyberManager-Estacion-<versión>.exe`.
-- Release actual: **v1.6.0**
+- Release actual: **v1.6.1**
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.1>) con
+  `CyberManager-Servidor-1.6.1.exe` (442,3 MB), `CyberManager-Estacion-1.6.1.exe` (144 MB) y
+  `CyberManager-Agente-1.6.1-x64.zip` (34 MB). SHA-256: servidor
+  `D2133A251104698B5DFB578CDDA73194664FCE3E3107FD94EB436EB8A9C85B86`, estación
+  `88E4D6DD57306BAE0359631B741641AE8325609546FBE8FFD22AD00902F2A133` y agente
+  `E7C9A956EAAA1282B8DFCA99BE29459D5FE1A26FDB472B042012BDA1BE4A9B59`.
+- La release anterior es `v1.6.0`
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.0>) con
-  `CyberManager-Servidor-1.6.0.exe` (442,3 MB), `CyberManager-Estacion-1.6.0.exe` (144 MB) y
-  `CyberManager-Agente-1.6.0-x64.zip` (34 MB). SHA-256: servidor
-  `D0A1B40295C2D75A3911AF6620154BE80F3E41DB7878D3CA228B427C83FB5709`, estación
-  `AECDDCAD5A8309E7182AD62FD0FE10D921F9AE056BEA6833A17F81AEA5E8BD43` y agente
-  `8C64B36C5F632F7CB31554AD1F65811A7F313E05B5A21162168B18626B2AB3AC`.
-- La release anterior es `v1.5.0`
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.5.0>) con
-  `CyberManager-Servidor-1.5.0.exe`, `CyberManager-Estacion-1.5.0.exe` y
-  `CyberManager-Agente-1.5.0-x64.zip`.
+  `CyberManager-Servidor-1.6.0.exe`, `CyberManager-Estacion-1.6.0.exe` y
+  `CyberManager-Agente-1.6.0-x64.zip`.
 - La release 1.4.1
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.1>) con
   `CyberManager-Servidor-1.4.1.exe`, `CyberManager-Estacion-1.4.1.exe` y
