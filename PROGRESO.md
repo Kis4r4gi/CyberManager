@@ -2570,6 +2570,25 @@ la configuración con el usuario `cajero` y lectura correcta de montos venezolan
 `/api/pagos-movil/parse`. Queda pendiente configurar el reenviador real de SMS/correo y probar con
 un aviso real de Banesco.
 
+### Reenviador Android de notificaciones (APK privada)
+
+Se agregó el proyecto `android\PagoMovilForwarder`: una APK Kotlin sin dependencias AndroidX que
+usa `NotificationListenerService` para leer las notificaciones de los bancos y publicar su texto
+en `POST /api/pagos-movil/ingest` con la cabecera `X-PagoMovil-Token`. La pantalla permite fijar
+URL, token, paquetes de banca, palabras clave y el interruptor de reenvío; incluye botones para
+abrir *Acceso a notificaciones*, *Ignorar optimizaciones de batería* y una prueba de envío.
+`BootReceiver` vuelve a enlazar el servicio tras reiniciar el móvil.
+
+La APK envía el aviso como `source: "Import"` y `sender` con el banco detectado, por lo que no
+requiere cambios en el servidor 1.6.1. Evita duplicados por texto en 10 segundos y elimina
+notificaciones que no contengan ninguna palabra clave. Si se quiere distinguir este origen en la
+consola, agregar `PagoMovilSource.Notificacion` en una versión futura.
+
+**Estado:** proyecto y documentación creados, wrapper de Gradle incluido. No se compiló aquí porque
+este equipo no tiene Android SDK ni JDK 17 (solo Java 8). Queda pendiente instalarlos, generar el
+APK, conceder el permiso en un móvil real y probar con notificaciones reales de Banesco u otro
+banco venezolano. Se distribuye como APK directa; Google Play trata este permiso como sensible.
+
 ---
 
 ## Pendientes / siguientes pasos
@@ -2599,6 +2618,8 @@ un aviso real de Banesco.
 9. Configurar el reenviador de SMS o correo de Pago Móvil con la dirección
    `/api/pagos-movil/ingest` y el token de *Pago Móvil → Configuración*, y probar con un aviso real
    de Banesco antes de usar el módulo en producción.
+10. Instalar Android SDK/JDK 17, compilar `android\PagoMovilForwarder`, instalar la APK en un móvil
+    real, conceder *Acceso a notificaciones* y validar el reenvío con notificaciones de banca real.
 
 ---
 

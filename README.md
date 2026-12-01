@@ -1521,6 +1521,12 @@ crédito por SMS o correo, un reenviador lo publica en `POST /api/pagos-movil/in
 encabezado `X-PagoMovil-Token` (también se acepta `?token=`). El token se genera en la pestaña
 **Configuración** (solo `Admin`) y se puede regenerar.
 
+También hay una **APK privada para Android** (`android\PagoMovilForwarder`) que reenvía las
+notificaciones de los bancos venezolanos a este mismo endpoint. Lee el texto de la notificación,
+lo filtra por palabras clave y deja que el servidor haga la conciliación; no guarda credenciales
+bancarias. Requiere que el usuario conceda *Acceso a notificaciones* y se distribuye como APK
+directa, no por Google Play. Vea `android\PagoMovilForwarder\README.md`.
+
 Reglas de conciliación:
 
 - El crédito se registra una sola vez por referencia; un segundo aviso con la misma referencia
