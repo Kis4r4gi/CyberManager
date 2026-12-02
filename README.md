@@ -26,6 +26,7 @@ dos paquetes para Windows 10/11 (x64 y x86 en un mismo instalador):
 | Servidor | `CyberManager-Servidor-<versión>.exe` | Servidor, consola de administración y lanzador |
 | Estación | `CyberManager-Estacion-<versión>.exe` | Cliente bloqueado, agente y control remoto |
 | Agente (reparación remota) | `CyberManager-Agente-<versión>-x64.zip` | Agente independiente para reinstalarlo desde la estación sin WinRM/RPC; conserva ID, token y URL del servidor |
+| Actualización del servidor | `CyberManager-Servidor-Actualizacion-<versión>-x64.zip` y `-x86.zip` | Paquete que el servidor descarga solo para actualizarse desde la consola, sin reinstalar |
 
 Ambos instaladores requieren permisos de administrador, detienen las aplicaciones en ejecución
 antes de actualizar y crean su propia entrada de desinstalación. Por política de espacio solo se
@@ -604,16 +605,32 @@ desinstalador de cada componente en **Aplicaciones instaladas** de Windows. Cada
 El servidor consulta **GitHub Releases** una sola vez, al abrir la consola de administración. Si
 detecta una versión más reciente que la instalada y ya transcurrieron las **2 horas de espera**
 desde la publicación (el tiempo es configurable), muestra una ventana que pregunta si desea
-actualizar, con botones **Sí** y **No**. **Sí** abre la página de versiones del proyecto en GitHub;
-**No** oculta el aviso para esa versión. No hay consultas periódicas: la comprobación solo se repite
-al volver a abrir el programa o al pulsar **Buscar actualizaciones ahora**.
+actualizar, con botones **Sí** y **No**.
 
-- Se configura en **Configuración → Instalación → Actualizaciones**.
+- **Sí** actualiza el servidor **sin reinstalar**: descarga el paquete de actualización de la
+  release, verifica su **SHA-256**, respalda la versión actual, reemplaza los binarios y reinicia el
+  servidor. La consola muestra el avance de la descarga, la verificación y el reinicio, y se
+  reconecta cuando `/api/health` informa la versión nueva.
+- **No** oculta el aviso para esa versión. Volverá a aparecer cuando se publique una más nueva.
+- La base de datos, `appsettings.json`, los usuarios, la caja, las sesiones, los respaldos y los
+  medios del negocio **se conservan**. Las estaciones se reconectan solas.
+- Si la actualización falla, el actualizador restaura automáticamente la versión anterior y deja el
+  registro en `%ProgramData%\CyberManager\Updates`. Se conservan las **2** copias
+  `_server-pre-*` más recientes.
+- También se puede lanzar a mano con **Actualizar servidor y reiniciar** en
+  *Configuración → Instalación → Actualizaciones*.
+- No hay consultas periódicas: la comprobación solo se repite al volver a abrir el programa o al
+  pulsar **Buscar actualizaciones ahora**.
+
+Se configura en **Configuración → Instalación → Actualizaciones**:
+
 - **Avisar cuando haya una nueva versión disponible**: activa o desactiva el aviso.
 - **Horas de espera después de la publicación**: 2 por defecto; puede ajustarse o ponerse en 0.
 - **Buscar actualizaciones ahora**: fuerza una consulta inmediata a GitHub.
-- **No** en la ventana de actualización oculta el aviso de esa versión concreta. Volverá a aparecer
-  cuando se publique una versión más nueva.
+
+> Los servidores con **1.7.1 o anterior** deben instalar la **1.7.2 o posterior una vez** con el
+> instalador (o con `installer\scripts\actualizar-servidor.ps1`); desde entonces las siguientes
+> versiones se instalan solas desde la consola.
 
 El servidor guarda el resultado en memoria y no satura la API de GitHub. La consulta no requiere
 autenticación ni envía datos del negocio: solo lee las versiones públicas del repositorio.

@@ -15,15 +15,13 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. Los instaladores **1.7.0** están generados en `dist\` y `artifacts\`
-(servidor, estación y agente x64), con release publicada en GitHub. En `artifacts` y en GitHub se
-conservan solo **1.7.0 y 1.6.1**. En este equipo no hay una
-instalación activa de CyberManager: `C:\CyberManager\Servidor` conserva la carpeta `Server` con la
-base de datos y sus respaldos, pero no los binarios ni `appsettings.json`, y no hay proceso ni tarea
-programada. La limpieza autorizada eliminó 125 carpetas de despliegues anteriores, 11 zips de agente
-viejos y `_backups`, liberando **50,77 GB**; los 2,12 GB de respaldos de la base se conservaron. La
-verificación de la versión 1.6.0 se hizo con un servidor y una base temporales. Los equipos de la red
-siguen resolviendo el servidor por descubrimiento cuando esté instalado.
+arquitectura al instalar. La versión actual es **1.7.3**: instaladores en `dist\` y `artifacts\`
+(servidor, estación, agente x64 y paquetes de actualización del servidor x64/x86), con release
+publicada en GitHub. En `artifacts` y en GitHub se conservan solo **1.7.3 y 1.7.2**. La instalación
+de este equipo está activa en `C:\CyberManager\Servidor`: servidor **1.7.3** como tarea programada
+`CyberManagerServer`, consola 1.7.3, base de datos real y `appsettings.json` conservados. Los
+equipos de la red resuelven el servidor por descubrimiento. La limpieza autorizada de versiones
+anteriores liberó **50,77 GB**; los respaldos de la base se conservaron.
 
 Los fondos y los videos promocionales se administran en una única sección, **Sistema → Fondos y
 videos**, con pestañas independientes. En la pantalla bloqueada ambos se alternan: un fondo durante
@@ -102,6 +100,40 @@ autorizada liberó 50,77 GB en `C:\CyberManager`.
 advertencias**. `scripts\build-installer.ps1 -SkipVncDownload` publicó x64/x86 y generó los
 instaladores 1.7.0 con Inno Setup; el manifiesto de `ClientUpdate` quedó en **1.7.0** con los hashes
 del cliente y del agente. En `artifacts` se conservan solo las versiones 1.7.0 y 1.6.1.
+
+### Actualización automática del servidor desde GitHub (1.7.3, 2026-12-01)
+
+El servidor ya **no se reinstala** para pasar de versión:
+
+- Al abrir la consola, si hay una versión nueva y ya venció la espera configurada, aparece un aviso
+  con las versiones instalada y publicada que pregunta **«¿Desea actualizar ahora?»**.
+- **Sí** descarga el paquete `CyberManager-Servidor-Actualizacion-<versión>-<arquitectura>.zip`
+  publicado en la release, lo verifica con el **SHA-256** que informa GitHub (`digest`) y el tamaño,
+  lo extrae, respalda la instalación y reemplaza los binarios del servidor.
+- **No** oculta el aviso para esa versión; reaparece cuando se publique una más nueva.
+- La consola muestra el avance (descarga, verificación, extracción y reinicio) y espera a que
+  `/api/health` informe la versión nueva antes de reconectarse.
+- El actualizador corre como proceso hijo de PowerShell oculto, sobrevive al cierre de la tarea
+  programada y del proceso del servidor, y al terminar vuelve a iniciar `CyberManagerServer`.
+- **Se conservan** `cybermanager.db`, `appsettings.json` (la clave JWT y la cadena de conexión
+  instaladas), `Logs`, `keys`, `Assets`, los respaldos y los medios del negocio. El paquete incluye
+  `appsettings.nuevo.json` para revisión, no para reemplazo automático.
+- Antes de reemplazar crea `_server-pre-<versión>-<timestamp>`; conserva las **2** copias más
+  recientes. Si algo falla, restaura la versión anterior, vuelve a iniciar el servidor y deja el
+  error en `%ProgramData%\CyberManager\Updates\actualizacion-*.log` y en `last-update.json`.
+- El empaquetado se genera en `scripts\build-installer.ps1` (`New-ServerUpdatePackage`), con
+  `update.json` (`version`, `architecture`, `createdUtc`) en la raíz del ZIP.
+- También está el botón **«Actualizar servidor y reiniciar»** en *Configuración → Instalación y
+  actualizaciones*, para lanzar la misma actualización a mano.
+
+**Verificación:** servidor 1.7.1 actualizado desde el propio endpoint `POST /api/updates/install`
+sobre GitHub (203 MB descargados, digest válido, reinicio y `completed`). La prueba destapó que el
+proceso recibía `C:\CyberManager\Servidor\Server` como raíz y buscaba `Server\Server`; se corrigió
+en 1.7.2 (`Path.TrimEndingDirectorySeparator` y validación de `Server` y `scripts`). Con 1.7.2 se
+repitió la descarga completa desde GitHub: estados `downloading` (3→83 %), `extracting` (97 %),
+reinicio del servidor y `completed` con `last-update.json` en 1.7.2, sin perder la base ni
+`appsettings.json` (hash idéntico al respaldo). El rollback y la preservación también se probaron en
+una instalación temporal.
 
 ---
 
@@ -2671,20 +2703,29 @@ trata este permiso como sensible.
   `build-installer.ps1` llama a `scripts\limpiar-artifacts.ps1` y elimina automáticamente las
   versiones locales más antiguas; `scripts\limpiar-releases.ps1` hace lo mismo en GitHub.
   Limpieza aplicada el 2026-11-30: 12 instaladores antiguos eliminados en `artifacts` (2,86 GB).
-  GitHub quedó en el límite: solo `v1.7.0` y `v1.6.1` (los tags históricos se conservan).
-- Release actual: **v1.7.0**
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.7.0>) con
-  `CyberManager-Servidor-1.7.0.exe` (436,9 MB), `CyberManager-Estacion-1.7.0.exe` (144 MB),
-  `CyberManager-Agente-1.7.0-x64.zip` (34 MB) y
+  GitHub quedó en el límite: solo `v1.7.3` y `v1.7.2` (los tags históricos se conservan).
+- Release actual: **v1.7.3**
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.7.3>) con
+  `CyberManager-Servidor-1.7.3.exe` (442,3 MB), `CyberManager-Estacion-1.7.3.exe` (144,1 MB),
+  `CyberManager-Agente-1.7.3-x64.zip` (34 MB),
+  `CyberManager-Servidor-Actualizacion-1.7.3-x64.zip` (194,1 MB),
+  `CyberManager-Servidor-Actualizacion-1.7.3-x86.zip` (182,1 MB) y
   `CyberManager-PagoMovilForwarder-1.1.0.apk` (816 KB). SHA-256: servidor
-  `37D78E30209FD5C6CD2667110198F38671F383D2EC45C35B07ECDA4CEDDBB0E1`, estación
-  `5972B62AEAFEF23DB4B92E49190291EFA50BDA0F4DB148A95C29B8ECFBD10763`, agente
-  `12A9B6C070C67B335477FF84D9AF675DC973E28E52E2465443CADC93B8F23EE2` y APK
+  `78EA3DC3A5355EE55DCFE507ED65A08738D314B6A5A48B14946A178FC9F81F68`, estación
+  `13C675AE94AE0BCE538420BAF5A2812B0FCACF35EA687723917630A32828A4FB`, agente
+  `300567A6AABE5DB743374D43E758827E48406561BED4D831A88EFCE13106D177`, paquete x64
+  `216A3F04C2FDF0E6D0CAA78D39016AC8D32D16DED1AC89D60C28EB80A54CCEF4`, paquete x86
+  `3D52168210DF6DD46AABA5319942E661918ECC60A600AD32BB24E5A4FF04C4F0` y APK
   `7B3C5EF48B4C841FBA91FC86C5AE586243496E69EFE77C330C459C0EC7DFB2F6`.
-- La release anterior es `v1.6.1`
-  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.6.1>) con
-  `CyberManager-Servidor-1.6.1.exe`, `CyberManager-Estacion-1.6.1.exe`,
-  `CyberManager-Agente-1.6.1-x64.zip` y `CyberManager-PagoMovilForwarder-1.1.0.apk`.
+- La release anterior es `v1.7.2`
+  (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.7.2>) con
+  `CyberManager-Servidor-1.7.2.exe`, `CyberManager-Estacion-1.7.2.exe`,
+  `CyberManager-Agente-1.7.2-x64.zip`, los paquetes de actualización x64/x86 y la APK.
+  SHA-256 del servidor `49EA358FB6420EAA38CAE4B6D6FC296221CAD590AEC5799DA88D8B6ED50DAA13`,
+  estación `124E92E27F8D43756117BEF6E148D48722EE8593A630C33FA2A5630EBA4DD29A`, agente
+  `6EC70F00D5FD2CF39D687FB3D30A40E9F65387B25A96E6083E07E81E2C12DACA`, actualización x64
+  `D3F2B6C7C74F42AA8567709875736FAE3980C45BBA2C70D9B16FDFA708B68557` y x86
+  `9E09587C6BD38096B35AD66547C34A7012FDE102F647744B5F69E2236C772793`.
 - La release 1.4.1
   (<https://github.com/Kis4r4gi/CyberManager/releases/tag/v1.4.1>) con
   `CyberManager-Servidor-1.4.1.exe`, `CyberManager-Estacion-1.4.1.exe` y
