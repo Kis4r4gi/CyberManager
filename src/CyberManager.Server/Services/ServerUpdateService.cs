@@ -57,7 +57,7 @@ public sealed class ServerUpdateService
         _configuration = configuration;
         _log = log;
 
-        _serverDir = Path.GetFullPath(AppContext.BaseDirectory);
+        _serverDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppContext.BaseDirectory));
         _appDir = Directory.GetParent(_serverDir)?.FullName ?? _serverDir;
         _root = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -112,6 +112,12 @@ public sealed class ServerUpdateService
         try
         {
             Directory.CreateDirectory(_root);
+
+            if (!File.Exists(Path.Combine(_appDir, "Server", "CyberManager.Server.exe")) ||
+                !Directory.Exists(Path.Combine(_appDir, "scripts")))
+                throw new InvalidOperationException(
+                    "Esta instalación no tiene la estructura esperada (carpetas Server y scripts). " +
+                    "Use el instalador para actualizarla.");
 
             Report(StateDownloading, 0, "Consultando la versión publicada en GitHub...");
             var snapshot = await _updates.GetSnapshotAsync(force: true, CancellationToken.None);
