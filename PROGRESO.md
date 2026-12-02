@@ -135,6 +135,14 @@ reinicio del servidor y `completed` con `last-update.json` en 1.7.2, sin perder 
 `appsettings.json` (hash idéntico al respaldo). El rollback y la preservación también se probaron en
 una instalación temporal.
 
+La consola compilada en 1.7.3 se copió a `C:\CyberManager\Servidor\Admin` con el servidor aún en
+1.7.2. Al abrirla apareció el aviso **«Actualización disponible»** con las versiones 1.7.2 → 1.7.3 y
+la pregunta «¿Desea actualizar ahora?». Al confirmar **Sí**, el servidor descargó 203,5 MB (SHA-256
+`216a3f04…5a77`), verificó el digest, creó `_server-pre-1.7.3-20261201-220936`, reemplazó los
+binarios y se reinició; `last-update.json` quedó en `completed` a las 22:09:39 y `/api/health`
+respondió **1.7.3**. La base siguió con 160.813.056 bytes y `appsettings.json` conservó el mismo
+hash que el respaldo. La descarga temporal se elimina de `%ProgramData%\CyberManager\Updates`.
+
 ---
 
 ## Arquitectura
