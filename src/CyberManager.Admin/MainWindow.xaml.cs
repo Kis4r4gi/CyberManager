@@ -517,8 +517,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Consulta GitHub una sola vez al abrir la consola y, si ya corresponde el
-    /// recordatorio, pregunta si se desea actualizar. «Sí» abre la página de
-    /// versiones del proyecto; «No» oculta el aviso para esa versión.
+    /// recordatorio, pregunta si se desea actualizar. «Sí» descarga, instala y
+    /// reinicia el servidor; «No» oculta el aviso para esa versión.
     /// </summary>
     private async Task CheckForUpdatesOnStartupAsync()
     {
@@ -545,6 +545,10 @@ public partial class MainWindow : Window
             Environment.NewLine + Environment.NewLine +
             $"{L.T("Versión instalada:")} {info.CurrentVersion}" +
             Environment.NewLine + Environment.NewLine +
+            (info.CanAutoUpdate
+                ? L.T("El servidor descargará e instalará la actualización y se reiniciará. La base de datos, la caja y las sesiones se conservan; las estaciones se reconectarán automáticamente.")
+                : L.T("Esta versión no incluye actualización automática. Se abrirá la página de versiones para descargarla.")) +
+            Environment.NewLine + Environment.NewLine +
             L.T("¿Desea actualizar ahora?");
 
         var result = MessageBox.Show(this, message, L.T("Actualización disponible"),
@@ -552,7 +556,10 @@ public partial class MainWindow : Window
 
         if (result == MessageBoxResult.Yes)
         {
-            OpenReleasesPage();
+            if (info.CanAutoUpdate)
+                await ServerUpdateRunner.RunAsync(this, info);
+            else
+                OpenReleasesPage();
             return;
         }
 

@@ -1,10 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using CyberManager.Shared;
 using CyberManager.Shared.Dtos;
 
 namespace CyberManager.Server.Services;
+
+/// <summary>Archivo adjunto de una versión publicada en GitHub.</summary>
+public sealed record GithubAssetInfo(
+    string Name,
+    string Url,
+    long Size,
+    string? Digest);
 
 /// <summary>Una versión publicada en GitHub, ya normalizada.</summary>
 public sealed record GithubReleaseInfo(
@@ -13,7 +21,8 @@ public sealed record GithubReleaseInfo(
     string Name,
     string Url,
     string? Notes,
-    DateTime? PublishedUtc);
+    DateTime? PublishedUtc,
+    IReadOnlyList<GithubAssetInfo> Assets);
 
 /// <summary>Foto del estado de la última consulta a GitHub.</summary>
 public sealed record UpdateSnapshot(
@@ -30,6 +39,39 @@ public sealed class UpdateService
 {
     public const string Owner = "Kis4r4gi";
     public const string Repository = "CyberManager";
+
+    /// <summary>Arquitectura del proceso, con el mismo nombre que usa el empaquetador.</summary>
+    public static string? CurrentArchitecture => RuntimeInformation.ProcessArchitecture switch
+    {
+        Architecture.X64 => "x64",
+        Architecture.X86 => "x86",
+        Architecture.Arm64 => "arm64",
+        _ => null
+    };
+
+    /// <summary>Nombre del paquete de actualización que corresponde a esta arquitectura.</summary>
+    public static string UpdateAssetName(string version, string architecture)
+        => $"CyberManager-Servidor-Actualizacion-{version}-{architecture}.zip";
+
+    /// <summary>
+    /// Busca el paquete de actualización de la versión indicada. Devuelve <c>null</c>
+    /// cuando la arquitectura no está soportada o la versión no incluye el paquete.
+    /// </summary>
+    public static GithubAssetInfo? FindUpdateAsset(GithubReleaseInfo? release)
+    {
+        var architecture = CurrentArchitecture;
+        if (release is null || architecture is null) return null;
+
+        var expected = UpdateAssetName(release.Version, architecture);
+        return release.Assets.FirstOrDefault(asset =>
+            string.Equals(asset.Name, expected, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Indica si el paquete se puede verificar con el SHA-256 que publica GitHub.</summary>
+    public static bool HasVerifiableDigest(GithubAssetInfo? asset)
+        => asset is { Size: > 0 } &&
+           asset.Digest is { Length: > 7 } digest &&
+           digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase);
 
     private static readonly Uri ReleasesApi =
         new($"https://api.github.com/repos/{Owner}/{Repository}/releases?per_page=20");
@@ -128,13 +170,24 @@ public sealed class UpdateService
             ? date.ToUniversalTime()
             : null;
 
+        var assets = (release.Assets ?? new List<GithubAsset>())
+            .Where(asset => !string.IsNullOrWhiteSpace(asset.Name) &&
+                            !string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl))
+            .Select(asset => new GithubAssetInfo(
+                asset.Name!.Trim(),
+                asset.BrowserDownloadUrl!.Trim(),
+                asset.Size,
+                string.IsNullOrWhiteSpace(asset.Digest) ? null : asset.Digest.Trim()))
+            .ToArray();
+
         return new GithubReleaseInfo(
             version.ToString(3),
             release.TagName ?? version.ToString(3),
             string.IsNullOrWhiteSpace(release.Name) ? release.TagName ?? version.ToString(3) : release.Name!,
             release.HtmlUrl ?? $"https://github.com/{Owner}/{Repository}/releases",
             Truncate(release.Body, 4000),
-            published);
+            published,
+            assets);
     }
 
     /// <summary>Convierte etiquetas como <c>v1.2.3</c> o <c>1.2.3-beta</c> en una versión comparable.</summary>
@@ -165,6 +218,15 @@ public sealed class UpdateService
         [JsonPropertyName("published_at")] public string? PublishedAt { get; set; }
         [JsonPropertyName("draft")] public bool Draft { get; set; }
         [JsonPropertyName("prerelease")] public bool Prerelease { get; set; }
+        [JsonPropertyName("assets")] public List<GithubAsset>? Assets { get; set; }
+    }
+
+    private sealed class GithubAsset
+    {
+        [JsonPropertyName("name")] public string? Name { get; set; }
+        [JsonPropertyName("browser_download_url")] public string? BrowserDownloadUrl { get; set; }
+        [JsonPropertyName("size")] public long Size { get; set; }
+        [JsonPropertyName("digest")] public string? Digest { get; set; }
     }
 }
 
@@ -214,6 +276,9 @@ public sealed class UpdateReminderService
         var due = enabled && isNewer && !isDismissed &&
                   reminderAt is not null && DateTime.UtcNow >= reminderAt.Value;
 
+        var package = UpdateService.FindUpdateAsset(release);
+        var canAutoUpdate = isNewer && UpdateService.HasVerifiableDigest(package);
+
         return new UpdateInfoDto(
             currentVersion,
             release?.Version,
@@ -229,7 +294,10 @@ public sealed class UpdateReminderService
             release?.Notes,
             snapshot.CheckedUtc,
             snapshot.Failed,
-            snapshot.Error);
+            snapshot.Error,
+            package?.Name,
+            package?.Size,
+            canAutoUpdate);
     }
 
     /// <summary>Oculta el aviso de esta versión hasta que se publique una más reciente.</summary>

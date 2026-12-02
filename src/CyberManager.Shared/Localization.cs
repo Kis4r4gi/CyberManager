@@ -567,10 +567,31 @@ public static class L
             ["Consultando GitHub..."] = "Checking GitHub...",
             ["El servidor consulta GitHub automáticamente."] =
                 "The server checks GitHub automatically.",
-            ["CyberManager consulta las versiones publicadas en GitHub una sola vez, al abrir la consola. Cuando aparece una versión nueva, la consola pregunta si desea actualizar y, si acepta, abre la página de versiones del proyecto. Use «Buscar actualizaciones ahora» si desea comprobarlo manualmente."] =
-                "CyberManager checks the versions published on GitHub only once, when the console opens. When a new version appears, the console asks whether to update and, if accepted, opens the project's releases page. Use “Check for updates now” to check manually.",
+            ["CyberManager consulta las versiones publicadas en GitHub una sola vez, al abrir la consola. Cuando aparece una versión nueva, la consola pregunta si desea actualizar. Al aceptar, el servidor descarga el paquete de GitHub, verifica su SHA-256, reemplaza los binarios y se reinicia sin tocar la base, la configuración ni los respaldos. Use «Buscar actualizaciones ahora» si desea comprobarlo manualmente."] =
+                "CyberManager checks the versions published on GitHub only once, when the console opens. When a new version appears, the console asks whether to update. If accepted, the server downloads the package from GitHub, verifies its SHA-256, replaces the binaries and restarts without touching the database, configuration or backups. Use “Check for updates now” to check manually.",
             ["El aviso aparece al abrir la consola una vez transcurridas las horas de espera (2 por defecto). Puede desactivarlo o cambiar la espera; al responder «No» se oculta ese aviso hasta la próxima versión."] =
                 "The reminder appears when the console opens, once the waiting hours have passed (2 by default). You can disable it or change the wait; answering “No” hides that reminder until the next version.",
+            ["Actualización del servidor"] = "Server update",
+            ["Actualizando el servidor"] = "Updating the server",
+            ["Nueva versión:"] = "New version:",
+            ["Preparando la actualización..."] = "Preparing the update...",
+            ["El servidor se está reiniciando..."] = "The server is restarting...",
+            ["Servidor actualizado a la versión"] = "Server updated to version",
+            ["La consola se reconectará automáticamente."] = "The console will reconnect automatically.",
+            ["Registro:"] = "Log:",
+            ["Actualizar servidor y reiniciar"] = "Update server and restart",
+            ["El servidor descargará e instalará la actualización y se reiniciará. La base de datos, la caja y las sesiones se conservan; las estaciones se reconectarán automáticamente."] =
+                "The server will download and install the update and restart. The database, register and sessions are preserved; stations will reconnect automatically.",
+            ["Esta versión no incluye actualización automática. Se abrirá la página de versiones para descargarla."] =
+                "This version does not include automatic updating. The releases page will open so you can download it.",
+            ["Esta versión no incluye un paquete de actualización para esta arquitectura. Descárguela desde la página de versiones."] =
+                "This version does not include an update package for this architecture. Download it from the releases page.",
+            ["La base de datos, la caja y las sesiones se conservan. Las estaciones se reconectarán automáticamente cuando el servidor vuelva a estar en línea."] =
+                "The database, register and sessions are preserved. Stations will reconnect automatically when the server is back online.",
+            ["El servidor no respondió con la nueva versión. Abra la consola de nuevo o revise el registro de actualización."] =
+                "The server did not respond with the new version. Open the console again or check the update log.",
+            ["El servidor volvió a estar en línea, pero con la versión anterior. Revise el registro de actualización."] =
+                "The server came back online, but with the previous version. Check the update log.",
 
             // ---------- Descripciones emergentes de los botones ----------
             ["Movimiento"] = "Movement",

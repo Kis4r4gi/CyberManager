@@ -410,6 +410,19 @@ public class CyberApi : ApiClient
 
     public Task<UpdateInfoDto> DismissUpdateAsync(string version) => PostAsync<UpdateInfoDto>("/api/updates/dismiss", new DismissUpdateRequest(version));
 
+    /// <summary>Pide al servidor que descargue, instale y reinicie con la versión indicada.</summary>
+    public Task<ServerUpdateStatusDto> StartServerUpdateAsync(string version)
+        => PostAsync<ServerUpdateStatusDto>("/api/updates/install",
+            new StartServerUpdateRequest(version));
+
+    /// <summary>Consulta el avance de la actualización del servidor.</summary>
+    public Task<ServerUpdateStatusDto> ServerUpdateStatusAsync()
+        => GetAsync<ServerUpdateStatusDto>("/api/updates/install/status");
+
+    /// <summary>Comprueba que el servidor esté activo y con qué versión responde.</summary>
+    public Task<ServerHealthDto> HealthAsync()
+        => GetAsync<ServerHealthDto>("/api/health");
+
     // ---- integración de funcionalidades CyberPlanet ----
     public Task<List<StoreOrderDto>> StoreOrdersAsync(StoreOrderStatus? status = null)
         => GetAsync<List<StoreOrderDto>>($"/api/admin/store/orders{(status is StoreOrderStatus s ? $"?status={s}" : string.Empty)}");
@@ -584,3 +597,11 @@ public class AppConfig
         File.Move(temp, file, overwrite: true);
     }
 }
+
+/// <summary>Respuesta pública de /api/health.</summary>
+public sealed record ServerHealthDto(
+    string Status,
+    string App,
+    string Version,
+    string IpAddress,
+    string ServerUrl);

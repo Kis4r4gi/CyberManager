@@ -41,6 +41,8 @@ public sealed class SettingsView : UserControl, IRefreshable
     private string _backupDefaultFolder = string.Empty;
     private readonly TextBlock _updateDetail = Kit.Muted("Consultando la última versión publicada...");
     private readonly TextBlock _updateStatus = Kit.Muted("El servidor consulta GitHub automáticamente.");
+    private Button _updateAction = null!;
+    private UpdateInfoDto? _lastUpdate;
     private readonly TextBlock _emailStatus = Kit.Muted("El envío del cierre diario por correo está desactivado.");
     private readonly PasswordBox _smtpPassword = new();
     private bool _clearSmtpPassword;
@@ -1662,9 +1664,10 @@ public sealed class SettingsView : UserControl, IRefreshable
         panel.Children.Add(Kit.Section("Actualizaciones"));
         panel.Children.Add(Description(
             "CyberManager consulta las versiones publicadas en GitHub una sola vez, al abrir la consola. " +
-            "Cuando aparece una versión nueva, la consola pregunta si desea actualizar y, si acepta, " +
-            "abre la página de versiones del proyecto. Use «Buscar actualizaciones ahora» si desea " +
-            "comprobarlo manualmente."));
+            "Cuando aparece una versión nueva, la consola pregunta si desea actualizar. Al aceptar, el " +
+            "servidor descarga el paquete de GitHub, verifica su SHA-256, reemplaza los binarios y se " +
+            "reinicia sin tocar la base, la configuración ni los respaldos. Use «Buscar actualizaciones " +
+            "ahora» si desea comprobarlo manualmente."));
 
         var reminder = new UniformGrid { Columns = 1 };
         AddCheck(reminder, "UpdateReminderEnabled",
@@ -1689,6 +1692,12 @@ public sealed class SettingsView : UserControl, IRefreshable
         checkUpdates.HorizontalAlignment = HorizontalAlignment.Left;
         checkUpdates.Margin = new Thickness(0, 0, 0, 8);
         panel.Children.Add(checkUpdates);
+
+        _updateAction = Kit.Button("Actualizar servidor y reiniciar", "PrimaryButton", UpdateNow);
+        _updateAction.HorizontalAlignment = HorizontalAlignment.Left;
+        _updateAction.Margin = new Thickness(0, 0, 0, 8);
+        _updateAction.Visibility = Visibility.Collapsed;
+        panel.Children.Add(_updateAction);
 
         panel.Children.Add(Description(
             "El aviso aparece al abrir la consola una vez transcurridas las horas de espera " +
@@ -1845,8 +1854,22 @@ public sealed class SettingsView : UserControl, IRefreshable
         }
     }
 
+    private async void UpdateNow()
+    {
+        if (_lastUpdate is not { IsNewer: true, CanAutoUpdate: true, LatestVersion: not null } info)
+            return;
+
+        if (Window.GetWindow(this) is not Window owner) return;
+        await ServerUpdateRunner.RunAsync(owner, info);
+    }
+
     private void ShowUpdate(UpdateInfoDto info)
     {
+        _lastUpdate = info;
+        _updateAction.Visibility = info.IsNewer && info.CanAutoUpdate
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
         if (info.CheckFailed && info.LatestVersion is null)
         {
             _updateDetail.Text = $"{L.T("Versión instalada:")} {info.CurrentVersion} · " +
@@ -1880,7 +1903,11 @@ public sealed class SettingsView : UserControl, IRefreshable
 
         _updateDetail.Foreground = Kit.Brush("AccentBrush");
 
-        if (!info.ReminderEnabled)
+        if (!info.CanAutoUpdate)
+        {
+            _updateStatus.Text = L.T("Esta versión no incluye un paquete de actualización para esta arquitectura. Descárguela desde la página de versiones.");
+        }
+        else if (!info.ReminderEnabled)
         {
             _updateStatus.Text = L.T("Los recordatorios de nuevas versiones están desactivados.");
         }

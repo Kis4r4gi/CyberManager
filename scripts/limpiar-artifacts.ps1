@@ -37,12 +37,14 @@ if (-not (Test-Path -LiteralPath $ArtifactsDir)) {
 
 $installerPattern = '^CyberManager-(?:Servidor|Estacion)-(\d+(?:\.\d+){1,3})\.exe$'
 $agentPattern = '^CyberManager-Agente-(\d+(?:\.\d+){1,3})-x(?:64|86)\.zip$'
+$serverUpdatePattern = '^CyberManager-Servidor-Actualizacion-(\d+(?:\.\d+){1,3})-x(?:64|86)\.zip$'
 
 $files = Get-ChildItem -LiteralPath $ArtifactsDir -File -ErrorAction SilentlyContinue |
     ForEach-Object {
         $version = $null
         if ($_.Name -match $installerPattern) { $version = [version]$matches[1] }
         elseif ($_.Name -match $agentPattern) { $version = [version]$matches[1] }
+        elseif ($_.Name -match $serverUpdatePattern) { $version = [version]$matches[1] }
 
         if ($version) {
             [pscustomobject]@{ File = $_; Version = $version }

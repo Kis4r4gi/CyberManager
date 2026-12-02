@@ -23,6 +23,23 @@ public static class UpdateEndpoints
             return Results.Ok(await updates.GetStatusAsync(false, ct));
         });
 
+        // Descarga e instala el paquete publicado en GitHub y reinicia el servidor.
+        // Solo el Administrador puede iniciar una actualización.
+        g.MapPost("/install", (StartServerUpdateRequest request, ServerUpdateService update) =>
+        {
+            try
+            {
+                return Results.Ok(update.Start(request.Version));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }).RequireAuthorization("Admin");
+
+        g.MapGet("/install/status", (ServerUpdateService update) => Results.Ok(update.GetStatus()))
+            .RequireAuthorization("Admin");
+
         return app;
     }
 }

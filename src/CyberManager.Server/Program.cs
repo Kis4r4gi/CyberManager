@@ -127,6 +127,7 @@ builder.Services.AddScoped<RealtimeService>();
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddSingleton<UpdateService>();
 builder.Services.AddScoped<UpdateReminderService>();
+builder.Services.AddSingleton<ServerUpdateService>();
 builder.Services.AddScoped<NetworkScanService>();
 builder.Services.AddScoped<StationDiscoveryService>();
 builder.Services.AddScoped<StationDeletionService>();
@@ -160,6 +161,14 @@ builder.Services.AddHttpClient("github", c =>
     c.Timeout = TimeSpan.FromSeconds(12);
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CyberManager/" + AppInfo.Version);
     c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+});
+
+// La descarga del instalador de actualización puede tardar varios minutos en una
+// red lenta. No comparte el tiempo de espera corto de la API.
+builder.Services.AddHttpClient("update-download", c =>
+{
+    c.Timeout = TimeSpan.FromMinutes(30);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CyberManager/" + AppInfo.Version);
 });
 
 // ---------- Autenticación ----------

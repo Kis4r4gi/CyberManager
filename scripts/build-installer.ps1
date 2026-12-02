@@ -151,8 +151,8 @@ function Write-ProjectVersion([string]$Path, [string]$Value) {
     $content = @"
 <Project>
   <!--
-    Version de todos los ensamblados. ``scripts/build-installer.ps1`` incrementa la
-    version menor y reinicia el patch (1.1.1 -> 1.2.0) en cada empaquetado.
+    Versión de todos los ensamblados. ``scripts/build-installer.ps1`` incrementa la
+    versión menor y reinicia el patch (1.1.1 -> 1.2.0) en cada empaquetado.
   -->
   <PropertyGroup>
     <CyberManagerVersion>$Value</CyberManagerVersion>
@@ -178,6 +178,77 @@ function Get-NextMinorVersion([string]$Current) {
     agente para que la estación pueda instalar/reparar el servicio sin acceso
     remoto. El manifiesto incluye los SHA-256 de ambos paquetes.
 #>
+function New-ServerUpdatePackage([string]$DistArch, [string]$Version, [string]$Arch)
+{
+    <#
+        Genera el paquete que el servidor descarga desde GitHub para actualizarse
+        sin reinstalar. Contiene solo el servidor y los scripts; la base, la
+        configuracion, los respaldos y los medios del negocio no viajan en el ZIP.
+        appsettings.json se renombra a appsettings.nuevo.json para no pisar la
+        configuracion instalada (clave JWT, cadena de conexion, etc.).
+    #>
+    $serverSource = Join-Path $DistArch "Server"
+    if (-not (Test-Path $serverSource)) {
+        throw "No existe $serverSource. Publique primero el servidor."
+    }
+
+    if (-not (Test-Path $artifacts)) {
+        New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
+    }
+
+    $stage = Join-Path $DistArch "_update"
+    if (Test-Path $stage) { Remove-Item -Path $stage -Recurse -Force }
+
+    $stageServer = Join-Path $stage "Server"
+    New-Item -ItemType Directory -Force -Path $stageServer | Out-Null
+    Copy-Item -Path (Join-Path $serverSource "*") -Destination $stageServer -Recurse -Force
+
+    $appsettings = Join-Path $stageServer "appsettings.json"
+    if (Test-Path $appsettings) {
+        Move-Item -Path $appsettings -Destination (Join-Path $stageServer "appsettings.nuevo.json") -Force
+    }
+
+    $stageScripts = Join-Path $stage "Scripts"
+    New-Item -ItemType Directory -Force -Path $stageScripts | Out-Null
+    Copy-Item -Path (Join-Path $DistArch "Scripts\*") -Destination $stageScripts -Recurse -Force
+
+    if (-not (Test-Path (Join-Path $stageScripts "actualizar-servidor.ps1"))) {
+        throw "Falta installer\scripts\actualizar-servidor.ps1 en el paquete de actualización."
+    }
+
+    $info = [ordered]@{
+        version      = $Version
+        architecture = $Arch
+        createdUtc   = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ")
+    }
+    $info | ConvertTo-Json | Set-Content -Path (Join-Path $stage "update.json") -Encoding UTF8
+
+    $zip = Join-Path $artifacts "CyberManager-Servidor-Actualizacion-$Version-$Arch.zip"
+    if (Test-Path $zip) { Remove-Item $zip -Force }
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $stage, $zip,
+        [System.IO.Compression.CompressionLevel]::Optimal, $false)
+
+    Remove-Item -Path $stage -Recurse -Force
+
+    $size = (Get-Item $zip).Length
+    $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    Write-Host "    Paquete de actualización $Arch`: $zip ($([Math]::Round($size / 1MB, 1)) MB)" -ForegroundColor DarkGray
+    Write-Host "      SHA-256: $hash" -ForegroundColor DarkGray
+
+    return [pscustomobject]@{
+        Version = $Version
+        Arch    = $Arch
+        Path    = $zip
+        Name    = (Split-Path -Leaf $zip)
+        Size    = $size
+        Sha256  = $hash
+    }
+}
+
 function New-ClientUpdatePackage([string]$DistArch, [string]$Version) {
     $clientDir = Join-Path $DistArch "Client"
     if (-not (Test-Path $clientDir)) {
@@ -269,6 +340,7 @@ $projects = [ordered]@{
 }
 
 $uninstallerProject = Join-Path $repoRoot "src\CyberManager.Uninstaller\CyberManager.Uninstaller.csproj"
+$serverPackages = @()
 
 if (-not $SkipPublish) {
     Write-Step "Limpiando las carpetas dist..."
@@ -335,6 +407,9 @@ if (-not $SkipPublish) {
 
         Write-Step "Generando el paquete de actualización del cliente para $arch..."
         New-ClientUpdatePackage $distArch $Version
+
+        Write-Step "Generando el paquete de actualización del servidor para $arch..."
+        $serverPackages += New-ServerUpdatePackage $distArch $Version $arch
     }
 }
 else {
@@ -352,6 +427,9 @@ else {
 
         Write-Step "Regenerando el paquete de actualización del cliente en dist\$arch..."
         New-ClientUpdatePackage $distArch $Version
+
+        Write-Step "Regenerando el paquete de actualización del servidor en dist\$arch..."
+        $serverPackages += New-ServerUpdatePackage $distArch $Version $arch
     }
 }
 
@@ -457,6 +535,16 @@ else {
     foreach ($setup in $generated) {
         $sizeMb = [Math]::Round((Get-Item $setup).Length / 1MB, 1)
         Write-Host "  $setup ($sizeMb MB)" -ForegroundColor Green
+    }
+}
+
+if ($serverPackages.Count -gt 0) {
+    Write-Host ""
+    Write-Host "Paquetes de actualización automática del servidor:" -ForegroundColor Green
+    foreach ($package in $serverPackages) {
+        $sizeMb = [Math]::Round($package.Size / 1MB, 1)
+        Write-Host "  $($package.Path) ($sizeMb MB)" -ForegroundColor Green
+        Write-Host "    SHA-256: $($package.Sha256)" -ForegroundColor DarkGray
     }
 }
 

@@ -19,12 +19,6 @@ public sealed class TicketsView : UserControl, IRefreshable
     private readonly TextBox _product = Kit.Input(placeholder: "Producto del ticket");
     private readonly DatePicker _from = new() { SelectedDate = DefaultFrom };
     private readonly DatePicker _to = new() { SelectedDate = DateTime.Today };
-    private readonly ComboBox _status = Kit.Combo<SaleStatus?>(new List<Option<SaleStatus?>>
-    {
-        new(null, "Todos los estados"),
-        new(SaleStatus.Completed, "Completados"),
-        new(SaleStatus.Cancelled, "Anulados")
-    });
     private readonly TextBlock _count = Kit.Muted("Consultando...");
     private readonly DataGrid _grid;
 
@@ -36,7 +30,6 @@ public sealed class TicketsView : UserControl, IRefreshable
         _number.Width = 120;
         _customer.Width = 150;
         _product.Width = 150;
-        _status.Width = 130;
         _from.Width = 130;
         _to.Width = 130;
 
@@ -45,11 +38,9 @@ public sealed class TicketsView : UserControl, IRefreshable
             Kit.Col("Fecha", nameof(SaleDto.CreatedUtc), 130, "{0:dd/MM/yyyy HH:mm}"),
             Kit.Col("Cliente", nameof(SaleDto.CustomerName), 150),
             Kit.Col("RIF", nameof(SaleDto.CustomerTaxId), 115),
-            Kit.Col("Equipo", nameof(SaleDto.StationName), 110),
             Kit.Col("Pago", nameof(SaleDto.Method), 105),
             Kit.Col("Total USD", nameof(SaleDto.Total), 105, "{0:N2}"),
             Kit.Col("Total Bs", nameof(SaleDto.TotalVes), 110, "{0:N2}"),
-            Kit.Col("Estado", nameof(SaleDto.Status), 90),
             Kit.ActionCol("Detalle", "Ver", OnView, width: 70),
             Kit.ActionCol("Ticket", "Imprimir", OnPrint, width: 95));
         _grid.IsReadOnly = true;
@@ -71,7 +62,6 @@ public sealed class TicketsView : UserControl, IRefreshable
         filters.Children.Add(Filter("Hasta", _to));
         filters.Children.Add(Filter("Cliente/RIF", _customer));
         filters.Children.Add(Filter("Producto", _product));
-        filters.Children.Add(Filter("Estado", _status));
         var searchButton = Kit.Button("Buscar", "BlueButton",
             () => _ = Ui.Run(RefreshAsync, "No se pudieron buscar los tickets"));
         searchButton.Margin = new Thickness(0, 0, 8, 8);
@@ -126,7 +116,6 @@ public sealed class TicketsView : UserControl, IRefreshable
         _product.Text = string.Empty;
         _from.SelectedDate = DefaultFrom;
         _to.SelectedDate = DateTime.Today;
-        _status.SelectedIndex = 0;
         _ = Ui.Run(RefreshAsync, "No se pudieron buscar los tickets");
     }
 
@@ -134,10 +123,9 @@ public sealed class TicketsView : UserControl, IRefreshable
     {
         var from = _from.SelectedDate?.Date ?? new DateTime(2000, 1, 1);
         var to = (_to.SelectedDate?.Date ?? DateTime.Today).AddDays(1).AddTicks(-1);
-        var status = (_status.SelectedItem as Option<SaleStatus?>)?.Value;
 
         _sales = await App.Api.SearchSalesAsync(from, to, _number.Text, _customer.Text,
-            _product.Text, status, 500);
+            _product.Text, null, 500);
         _grid.ItemsSource = _sales;
         _count.Text = $"{_sales.Count} ticket(s) encontrado(s).";
     }

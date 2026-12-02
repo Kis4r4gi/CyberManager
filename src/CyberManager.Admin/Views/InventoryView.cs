@@ -20,6 +20,7 @@ public sealed class InventoryView : UserControl, IRefreshable
     private readonly TextBlock _summaryText = Kit.Muted("Cargando inventario...");
 
     private List<ProductDto> _products = new();
+    private List<CategoryDto> _categories = new();
     private int? _kardexProductId;
 
     public InventoryView()
@@ -118,10 +119,20 @@ public sealed class InventoryView : UserControl, IRefreshable
         right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
 
         var stockHeader = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        stockHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        stockHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         stockHeader.Children.Add(Kit.Section("Existencias"));
-        var kardexButton = Kit.SmallButton("Ver movimientos del producto", "GhostButton", FilterKardex);
-        kardexButton.HorizontalAlignment = HorizontalAlignment.Right;
-        stockHeader.Children.Add(kardexButton);
+
+        var stockActions = Kit.HStack(8,
+            Kit.SmallButton("Ver movimientos", "GhostButton", FilterKardex));
+        if (App.Session.Role == UserRole.Admin)
+        {
+            stockActions.Children.Add(Kit.SmallButton("Agregar", "PrimaryButton", AddProduct));
+            stockActions.Children.Add(Kit.SmallButton("Editar", "GhostButton", EditProduct));
+            stockActions.Children.Add(Kit.SmallButton("Eliminar", "DangerButton", DeleteProduct));
+        }
+        Grid.SetColumn(stockActions, 1);
+        stockHeader.Children.Add(stockActions);
 
         var stockGrid = new Grid();
         stockGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -158,12 +169,14 @@ public sealed class InventoryView : UserControl, IRefreshable
 
         _productsGrid.MouseDoubleClick += (_, _) =>
         {
-            if (_productsGrid.SelectedItem is StockRow row)
+            if (App.Session.Role == UserRole.Admin)
             {
-                var option = ((List<Option<ProductDto>>)_productBox.ItemsSource)
-                    .FirstOrDefault(o => o.Value.Id == row.Source.Id);
-                if (option is not null) _productBox.SelectedItem = option;
+                EditProduct();
+                return;
             }
+
+            if (_productsGrid.SelectedItem is StockRow row)
+                SelectProduct(row.Source.Id);
         };
 
         Loaded += async (_, _) => await Ui.Run(RefreshAsync, "No se pudo cargar el inventario");
@@ -172,6 +185,8 @@ public sealed class InventoryView : UserControl, IRefreshable
     public async Task RefreshAsync()
     {
         _products = await App.Api.ProductsAsync();
+        if (App.Session.Role == UserRole.Admin)
+            _categories = await App.Api.CategoriesAsync();
 
         var previous = (_productBox.SelectedItem as Option<ProductDto>)?.Value.Id;
         var options = _products.Select(p => new Option<ProductDto>(p, p.Name)).ToList();
@@ -209,8 +224,18 @@ public sealed class InventoryView : UserControl, IRefreshable
             : $"Movimientos · {product.Name}";
     }
 
+    private void SelectProduct(int productId)
+    {
+        var option = ((List<Option<ProductDto>>)_productBox.ItemsSource ?? new List<Option<ProductDto>>())
+            .FirstOrDefault(o => o.Value.Id == productId);
+        if (option is not null) _productBox.SelectedItem = option;
+    }
+
     private void FilterKardex()
     {
+        if (_productsGrid.SelectedItem is StockRow row)
+            SelectProduct(row.Source.Id);
+
         if (_productBox.SelectedItem is not Option<ProductDto> option)
         {
             Ui.Info("Seleccione un producto para ver sus movimientos.", "Inventario");
@@ -225,6 +250,62 @@ public sealed class InventoryView : UserControl, IRefreshable
     {
         _kardexProductId = null;
         _ = Ui.Run(LoadKardexAsync, "No se pudieron cargar los movimientos");
+    }
+
+    private void AddProduct()
+    {
+        if (App.Session.Role != UserRole.Admin) return;
+
+        var dialog = new ProductDialog(_categories) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        _ = Ui.Run(async () =>
+        {
+            await App.Api.SaveProductAsync(null, dialog.Result);
+            await RefreshAsync();
+        }, "No se pudo agregar el producto");
+    }
+
+    private void EditProduct()
+    {
+        if (App.Session.Role != UserRole.Admin) return;
+        if (_productsGrid.SelectedItem is not StockRow row)
+        {
+            Ui.Info("Seleccione un producto de la lista.", "Inventario");
+            return;
+        }
+
+        var dialog = new ProductDialog(_categories, row.Source) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        _ = Ui.Run(async () =>
+        {
+            await App.Api.SaveProductAsync(row.Source.Id, dialog.Result);
+            await RefreshAsync();
+        }, "No se pudo editar el producto");
+    }
+
+    private void DeleteProduct()
+    {
+        if (App.Session.Role != UserRole.Admin) return;
+        if (_productsGrid.SelectedItem is not StockRow row)
+        {
+            Ui.Info("Seleccione un producto de la lista.", "Inventario");
+            return;
+        }
+
+        if (!Ui.Confirm(
+                $"¿Eliminar {row.Name} del catálogo? Dejará de aparecer en caja e inventario. " +
+                "Las ventas anteriores conservan su historial.",
+                "Eliminar producto"))
+            return;
+
+        _ = Ui.Run(async () =>
+        {
+            await App.Api.DeleteProductAsync(row.Source.Id);
+            if (_kardexProductId == row.Source.Id) _kardexProductId = null;
+            await RefreshAsync();
+        }, "No se pudo eliminar el producto");
     }
 
     private void SubmitMovement()
