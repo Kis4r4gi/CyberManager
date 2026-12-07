@@ -1,6 +1,6 @@
 # Estado del proyecto y continuación automática
 
-> Última actualización: 2026-12-01
+> Última actualización: 2026-12-07
 > Este archivo permite retomar el trabajo exactamente donde quedó. Léalo completo antes de continuar.
 
 ## Objetivo
@@ -15,11 +15,11 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. La versión actual es **1.7.3**: instaladores en `dist\` y `artifacts\`
+arquitectura al instalar. La versión actual es **1.7.4**: instaladores en `dist\` y `artifacts\`
 (servidor, estación, agente x64 y paquetes de actualización del servidor x64/x86), con release
-publicada en GitHub. En `artifacts` y en GitHub se conservan solo **1.7.3 y 1.7.2**. La instalación
-de este equipo está activa en `C:\CyberManager\Servidor`: servidor **1.7.3** como tarea programada
-`CyberManagerServer`, consola 1.7.3, base de datos real y `appsettings.json` conservados. Los
+publicada en GitHub. En `artifacts` y en GitHub se conservan solo **1.7.4 y 1.7.3**. La instalación
+de este equipo está activa en `C:\CyberManager\Servidor`: servidor **1.7.4** como tarea programada
+`CyberManagerServer`, consola 1.7.4, base de datos real y `appsettings.json` conservados. Los
 equipos de la red resuelven el servidor por descubrimiento. La limpieza autorizada de versiones
 anteriores liberó **50,77 GB**; los respaldos de la base se conservaron.
 
@@ -158,7 +158,11 @@ hash que el respaldo. La descarga temporal se elimina de `%ProgramData%\CyberMan
   *Tarifas de tiempo* abren sus formularios y guardan los cambios en el catálogo.
 - **Verificación**: compilación Release sin advertencias; servidor de prueba con base nueva: apertura
   de caja por $100, ajuste del administrador a $250 (esperado 250 y movimiento de apertura
-  actualizado), rechazo **403** para el cajero y cierre correcto.
+  actualizado), rechazo **403** para el cajero y cierre correcto. El paquete publicado 1.7.4 se
+  aplicó a la instalación real con `actualizar-servidor.ps1`: respaldo
+  `_server-pre-1.7.4-20261207-002110`, base de 160.813.056 bytes y `appsettings.json` (SHA-256
+  idéntico al respaldo) conservados, `/api/health` en **1.7.4**, `last-update.json` en `completed` y
+  consola 1.7.4 desplegada.
 
 ---
 
