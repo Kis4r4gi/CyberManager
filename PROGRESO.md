@@ -155,7 +155,8 @@ hash que el respaldo. La descarga temporal se elimina de `%ProgramData%\CyberMan
   efectivo esperado y deja constancia en las notas del turno. Un cajero que invoque el endpoint
   `POST /api/cash/opening-amount` recibe **403**.
 - **Productos y tarifas**: los botones **Agregar / Editar / Eliminar** de las pestañas *Productos* y
-  *Tarifas de tiempo* abren sus formularios y guardan los cambios en el catálogo.
+  *Tarifas de tiempo* abren sus formularios y guardan los cambios en el catálogo. Cada pestaña tiene
+  un **buscador**: los productos se filtran por nombre, código o categoría y las tarifas por nombre.
 - **Verificación**: compilación Release sin advertencias; servidor de prueba con base nueva: apertura
   de caja por $100, ajuste del administrador a $250 (esperado 250 y movimiento de apertura
   actualizado), rechazo **403** para el cajero y cierre correcto. El paquete publicado 1.7.4 se

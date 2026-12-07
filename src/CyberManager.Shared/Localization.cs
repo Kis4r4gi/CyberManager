@@ -720,6 +720,9 @@ public static class L
             ["Consulta los reportes del negocio."] = "Views the business reports.",
             ["Abre la configuración del sistema."] = "Opens the system settings.",
             ["Buscar producto por nombre o código"] = "Search for a product by name or code",
+            ["Buscar producto"] = "Search product",
+            ["Buscar tarifa"] = "Search rate",
+            ["Buscar tarifa por nombre"] = "Search for a rate by name",
             ["Número que aparece en Administración > Equipos"] =
                 "Number shown in Administration > Stations",
             ["Inventario"] = "Inventory",

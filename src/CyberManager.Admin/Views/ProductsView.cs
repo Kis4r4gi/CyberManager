@@ -16,6 +16,8 @@ public sealed class ProductsView : UserControl, IRefreshable
     private readonly DataGrid _packagesGrid;
     private readonly DataGrid _zonesGrid;
     private readonly ServerAddressBar _zoneServerAddressBar = new();
+    private readonly TextBox _productSearchBox = new();
+    private readonly TextBox _rateSearchBox = new();
 
     private List<ProductDto> _products = new();
     private List<CategoryDto> _categories = new();
@@ -108,10 +110,7 @@ public sealed class ProductsView : UserControl, IRefreshable
             .Select(c => new CategoryRow(c))
             .ToList();
 
-        _ratesGrid.ItemsSource = _rates
-            .OrderBy(r => r.PricePerHour)
-            .Select(r => new RateRow(r))
-            .ToList();
+        RenderRates();
 
         _packagesGrid.ItemsSource = _packages
             .OrderBy(p => p.Minutes)
@@ -130,30 +129,40 @@ public sealed class ProductsView : UserControl, IRefreshable
     // ================= Productos =================
     private Grid BuildProductTab()
     {
-        var buttons = new List<FrameworkElement>
-        {
+        _productSearchBox.ToolTip = L.T("Buscar producto por nombre o código");
+        _productSearchBox.TextChanged += (_, _) => RenderProducts();
+
+        var actions = Kit.HStack(8,
             Kit.Button("Agregar", "PrimaryButton", NewProduct),
             Kit.Button("Editar", "GhostButton", EditProduct),
             Kit.Button("Activar / desactivar", "GhostButton", ToggleProduct),
-            Kit.Button("Eliminar", "DangerButton", DeleteProduct)
-        };
-
-        var actions = Kit.HStack(8, buttons.ToArray());
+            Kit.Button("Eliminar", "DangerButton", DeleteProduct));
 
         return ListTab("Los precios se capturan con IVA incluido; el sistema desglosa el impuesto al facturar.",
-            actions, _productsGrid);
+            actions, _productsGrid, SearchBox("Buscar producto", _productSearchBox));
     }
 
-    /// <summary>Vuelve a construir las filas del catálogo.</summary>
+    /// <summary>Vuelve a construir las filas del catálogo aplicando el filtro de búsqueda.</summary>
     private void RenderProducts()
     {
-        _productsGrid.ItemsSource = _products
+        var query = (_productSearchBox.Text ?? string.Empty).Trim();
+        IEnumerable<ProductDto> rows = _products;
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            rows = rows.Where(p =>
+                (p.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (p.Sku?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (p.CategoryName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        _productsGrid.ItemsSource = rows
             .OrderBy(p => p.Name)
             .Select(p => new ProductRow(p))
             .ToList();
     }
 
-    private static Grid ListTab(string description, FrameworkElement actions, DataGrid grid)
+    private static Grid ListTab(string description, FrameworkElement actions, DataGrid grid,
+        FrameworkElement? search = null)
     {
         var root = new Grid { Margin = new Thickness(0, 14, 0, 0) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -168,15 +177,51 @@ public sealed class ProductsView : UserControl, IRefreshable
             Margin = new Thickness(0, 0, 0, 10)
         });
 
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         actions.HorizontalAlignment = HorizontalAlignment.Left;
-        Grid.SetRow(actions, 1);
-        root.Children.Add(actions);
+        header.Children.Add(actions);
+
+        if (search is not null)
+        {
+            search.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(search, 1);
+            header.Children.Add(search);
+        }
+
+        Grid.SetRow(header, 1);
+        root.Children.Add(header);
 
         Grid.SetRow(grid, 2);
         grid.Margin = new Thickness(0, 12, 0, 0);
         root.Children.Add(grid);
 
         return root;
+    }
+
+    /// <summary>Buscador compacto con etiqueta para la barra de acciones de una pestaña.</summary>
+    private static StackPanel SearchBox(string label, TextBox box)
+    {
+        box.Width = 210;
+        box.VerticalAlignment = VerticalAlignment.Center;
+        box.Margin = new Thickness(0, 0, 0, 0);
+
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(16, 0, 0, 0)
+        };
+        panel.Children.Add(new TextBlock
+        {
+            Text = L.T(label),
+            Style = Kit.Style("Label"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        });
+        panel.Children.Add(box);
+        return panel;
     }
 
     private void NewProduct()
@@ -366,13 +411,30 @@ public sealed class ProductsView : UserControl, IRefreshable
     // ================= Tarifas =================
     private Grid BuildRateTab()
     {
+        _rateSearchBox.ToolTip = L.T("Buscar tarifa por nombre");
+        _rateSearchBox.TextChanged += (_, _) => RenderRates();
+
         var actions = Kit.HStack(8,
             Kit.Button("Agregar", "PrimaryButton", NewRate),
             Kit.Button("Editar", "GhostButton", EditRate),
             Kit.Button("Eliminar", "DangerButton", DeleteRate));
 
         return ListTab("La tarifa se aplica por minuto; el mínimo y el bloque definen cómo se redondea el cobro.",
-            actions, _ratesGrid);
+            actions, _ratesGrid, SearchBox("Buscar tarifa", _rateSearchBox));
+    }
+
+    /// <summary>Vuelve a construir las tarifas aplicando el filtro de búsqueda.</summary>
+    private void RenderRates()
+    {
+        var query = (_rateSearchBox.Text ?? string.Empty).Trim();
+        IEnumerable<RateDto> rows = _rates;
+        if (!string.IsNullOrWhiteSpace(query))
+            rows = rows.Where(r => r.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
+
+        _ratesGrid.ItemsSource = rows
+            .OrderBy(r => r.PricePerHour)
+            .Select(r => new RateRow(r))
+            .ToList();
     }
 
     private void NewRate()

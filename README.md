@@ -252,7 +252,9 @@ mantienen las **dos versiones más recientes**: las anteriores se retiran de Git
   eliminar el producto (solo administrador).
 - **Eliminación desde el catálogo** de productos, categorías, tarifas, paquetes de tiempo y zonas;
   las ventas y movimientos históricos se conservan. En *Productos y tarifas*, las pestañas
-  **Productos** y **Tarifas de tiempo** ofrecen **Agregar / Editar / Eliminar** con sus formularios.
+  **Productos** y **Tarifas de tiempo** ofrecen **Agregar / Editar / Eliminar** con sus formularios y
+  un **buscador** que filtra la lista al escribir: los productos por nombre, código o categoría y las
+  tarifas por nombre.
 - **Existencias agrupadas por categoría**: el botón **Agrupar por categoría** de *Inventario* muestra
   un encabezado por categoría con su cantidad y ordena los productos por nombre dentro del grupo;
   **Ver lista simple** vuelve al orden alfabético.
