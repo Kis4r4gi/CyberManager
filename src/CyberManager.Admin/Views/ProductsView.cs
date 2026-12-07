@@ -17,7 +17,10 @@ public sealed class ProductsView : UserControl, IRefreshable
     private readonly DataGrid _zonesGrid;
     private readonly ServerAddressBar _zoneServerAddressBar = new();
     private readonly TextBox _productSearchBox = new();
+    private readonly TextBox _categorySearchBox = new();
     private readonly TextBox _rateSearchBox = new();
+    private readonly TextBox _packageSearchBox = new();
+    private readonly TextBox _zoneSearchBox = new();
 
     private List<ProductDto> _products = new();
     private List<CategoryDto> _categories = new();
@@ -104,23 +107,10 @@ public sealed class ProductsView : UserControl, IRefreshable
         _zones = await App.Api.ZonesAsync();
 
         RenderProducts();
-
-        _categoriesGrid.ItemsSource = _categories
-            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-            .Select(c => new CategoryRow(c))
-            .ToList();
-
+        RenderCategories();
         RenderRates();
-
-        _packagesGrid.ItemsSource = _packages
-            .OrderBy(p => p.Minutes)
-            .Select(p => new PackageRow(p))
-            .ToList();
-
-        _zonesGrid.ItemsSource = _zones
-            .OrderBy(z => z.SortOrder).ThenBy(z => z.Name)
-            .Select(z => new ZoneRow(z))
-            .ToList();
+        RenderPackages();
+        RenderZones();
 
         try { await _zoneServerAddressBar.RefreshAsync(); }
         catch { /* se reintenta en el próximo refresco */ }
@@ -353,13 +343,30 @@ public sealed class ProductsView : UserControl, IRefreshable
     // ================= Categorías =================
     private Grid BuildCategoryTab()
     {
+        _categorySearchBox.ToolTip = L.T("Buscar categoría por nombre");
+        _categorySearchBox.TextChanged += (_, _) => RenderCategories();
+
         var actions = Kit.HStack(8,
             Kit.Button("Nueva categoría", "PrimaryButton", NewCategory),
             Kit.Button("Editar", "GhostButton", EditCategory),
             Kit.Button("Eliminar", "DangerButton", DeleteCategory));
 
         return ListTab("Agrupe productos para encontrarlos más rápido en la caja y en la pantalla del cliente.",
-            actions, _categoriesGrid);
+            actions, _categoriesGrid, SearchBox("Buscar categoría", _categorySearchBox));
+    }
+
+    /// <summary>Vuelve a construir las categorías aplicando el filtro de búsqueda.</summary>
+    private void RenderCategories()
+    {
+        var query = (_categorySearchBox.Text ?? string.Empty).Trim();
+        IEnumerable<CategoryDto> rows = _categories;
+        if (!string.IsNullOrWhiteSpace(query))
+            rows = rows.Where(c => c.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
+
+        _categoriesGrid.ItemsSource = rows
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
+            .Select(c => new CategoryRow(c))
+            .ToList();
     }
 
     private void NewCategory()
@@ -484,13 +491,30 @@ public sealed class ProductsView : UserControl, IRefreshable
     // ================= Paquetes =================
     private Grid BuildPackageTab()
     {
+        _packageSearchBox.ToolTip = L.T("Buscar paquete por nombre");
+        _packageSearchBox.TextChanged += (_, _) => RenderPackages();
+
         var actions = Kit.HStack(8,
             Kit.Button("Nuevo paquete", "PrimaryButton", NewPackage),
             Kit.Button("Editar", "GhostButton", EditPackage),
             Kit.Button("Eliminar", "DangerButton", DeletePackage));
 
         return ListTab("Paquetes prepagados con minutos de bono, por ejemplo 60 + 15 minutos.",
-            actions, _packagesGrid);
+            actions, _packagesGrid, SearchBox("Buscar paquete", _packageSearchBox));
+    }
+
+    /// <summary>Vuelve a construir los paquetes aplicando el filtro de búsqueda.</summary>
+    private void RenderPackages()
+    {
+        var query = (_packageSearchBox.Text ?? string.Empty).Trim();
+        IEnumerable<TimePackageDto> rows = _packages;
+        if (!string.IsNullOrWhiteSpace(query))
+            rows = rows.Where(p => p.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
+
+        _packagesGrid.ItemsSource = rows
+            .OrderBy(p => p.Minutes)
+            .Select(p => new PackageRow(p))
+            .ToList();
     }
 
     private void NewPackage()
@@ -540,6 +564,9 @@ public sealed class ProductsView : UserControl, IRefreshable
     // ================= Zonas =================
     private Grid BuildZoneTab()
     {
+        _zoneSearchBox.ToolTip = L.T("Buscar zona por nombre");
+        _zoneSearchBox.TextChanged += (_, _) => RenderZones();
+
         var actions = Kit.HStack(8,
             Kit.Button("Nueva zona", "PrimaryButton", NewZone),
             Kit.Button("Editar", "GhostButton", EditZone),
@@ -547,7 +574,21 @@ public sealed class ProductsView : UserControl, IRefreshable
             _zoneServerAddressBar);
 
         return ListTab("Las zonas agrupan equipos (VIP, estándar, consolas) y pueden tener tarifas distintas.",
-            actions, _zonesGrid);
+            actions, _zonesGrid, SearchBox("Buscar zona", _zoneSearchBox));
+    }
+
+    /// <summary>Vuelve a construir las zonas aplicando el filtro de búsqueda.</summary>
+    private void RenderZones()
+    {
+        var query = (_zoneSearchBox.Text ?? string.Empty).Trim();
+        IEnumerable<ZoneDto> rows = _zones;
+        if (!string.IsNullOrWhiteSpace(query))
+            rows = rows.Where(z => z.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
+
+        _zonesGrid.ItemsSource = rows
+            .OrderBy(z => z.SortOrder).ThenBy(z => z.Name)
+            .Select(z => new ZoneRow(z))
+            .ToList();
     }
 
     private void NewZone()

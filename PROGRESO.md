@@ -15,11 +15,11 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. La versión actual es **1.7.5**: instaladores en `dist\` y `artifacts\`
+arquitectura al instalar. La versión actual es **1.7.6**: instaladores en `dist\` y `artifacts\`
 (servidor, estación, agente x64 y paquetes de actualización del servidor x64/x86), con release
-publicada en GitHub. En `artifacts` y en GitHub se conservan solo **1.7.5 y 1.7.4**. La instalación
-de este equipo está activa en `C:\CyberManager\Servidor`: servidor **1.7.5** como tarea programada
-`CyberManagerServer`, consola 1.7.5, base de datos real y `appsettings.json` conservados. Los
+publicada en GitHub. En `artifacts` y en GitHub se conservan solo **1.7.6 y 1.7.5**. La instalación
+de este equipo está activa en `C:\CyberManager\Servidor`: servidor **1.7.6** como tarea programada
+`CyberManagerServer`, consola 1.7.6, base de datos real y `appsettings.json` conservados. Los
 equipos de la red resuelven el servidor por descubrimiento. La limpieza autorizada de versiones
 anteriores liberó **50,77 GB**; los respaldos de la base se conservaron.
 
@@ -143,7 +143,7 @@ binarios y se reinició; `last-update.json` quedó en `completed` a las 22:09:39
 respondió **1.7.3**. La base siguió con 160.813.056 bytes y `appsettings.json` conservó el mismo
 hash que el respaldo. La descarga temporal se elimina de `%ProgramData%\CyberManager\Updates`.
 
-### Inventario por categoría, saldo inicial protegido y buscadores (1.7.4–1.7.5, 2026-12-07)
+### Inventario por categoría, saldo inicial protegido y buscadores (1.7.4–1.7.6, 2026-12-07)
 
 - **Inventario por categoría**: el botón **Agrupar por categoría** de *Inventario → Existencias*
   reorganiza la tabla con un encabezado por categoría (con su cantidad) y los productos ordenados
@@ -156,14 +156,16 @@ hash que el respaldo. La descarga temporal se elimina de `%ProgramData%\CyberMan
   `POST /api/cash/opening-amount` recibe **403**.
 - **Productos y tarifas**: los botones **Agregar / Editar / Eliminar** de las pestañas *Productos* y
   *Tarifas de tiempo* abren sus formularios y guardan los cambios en el catálogo. Cada pestaña tiene
-  un **buscador**: los productos se filtran por nombre, código o categoría y las tarifas por nombre.
+  un **buscador** que filtra al escribir: productos por nombre, código o categoría; categorías,
+  tarifas, paquetes de tiempo y zonas por nombre (1.7.5–1.7.6).
 - **Verificación**: compilación Release sin advertencias; servidor de prueba con base nueva: apertura
   de caja por $100, ajuste del administrador a $250 (esperado 250 y movimiento de apertura
-  actualizado), rechazo **403** para el cajero y cierre correcto. Los paquetes publicados 1.7.4 y
-  1.7.5 se aplicaron a la instalación real con `actualizar-servidor.ps1`: respaldos
-  `_server-pre-1.7.4-20261207-002110` y `_server-pre-1.7.5-20261207-065212`, base de 160.813.056
-  bytes y `appsettings.json` (SHA-256 idéntico al respaldo) conservados, `/api/health` en **1.7.5**,
-  `last-update.json` en `completed` y consola 1.7.5 desplegada.
+  actualizado), rechazo **403** para el cajero y cierre correcto. Los paquetes publicados 1.7.4,
+  1.7.5 y 1.7.6 se aplicaron a la instalación real con `actualizar-servidor.ps1`: respaldos
+  `_server-pre-1.7.4-20261207-002110`, `_server-pre-1.7.5-20261207-065212` y
+  `_server-pre-1.7.6-*`, base de 160.813.056 bytes y `appsettings.json` (SHA-256 idéntico al
+  respaldo) conservados, `/api/health` en **1.7.6**, `last-update.json` en `completed` y consola
+  1.7.6 desplegada.
 
 ---
 
