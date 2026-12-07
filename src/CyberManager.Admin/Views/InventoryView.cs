@@ -1,6 +1,9 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Markup;
 using CyberManager.Shared;
 using CyberManager.Shared.Dtos;
 
@@ -10,6 +13,7 @@ public sealed class InventoryView : UserControl, IRefreshable
 {
     private readonly DataGrid _productsGrid;
     private readonly DataGrid _movementsGrid;
+    private readonly Button _groupButton;
     private readonly ComboBox _productBox = new();
     private readonly ComboBox _typeBox = new();
     private readonly TextBox _quantityBox = new();
@@ -22,6 +26,7 @@ public sealed class InventoryView : UserControl, IRefreshable
     private List<ProductDto> _products = new();
     private List<CategoryDto> _categories = new();
     private int? _kardexProductId;
+    private bool _groupByCategory;
 
     public InventoryView()
     {
@@ -104,6 +109,9 @@ public sealed class InventoryView : UserControl, IRefreshable
             Kit.Col("Precio", nameof(StockRow.Price), 90, "{0:N2}"),
             Kit.Col("Estado", nameof(StockRow.Status), 105));
 
+        // Encabezado de cada categoría cuando la lista se agrupa.
+        _productsGrid.GroupStyle.Add(new GroupStyle { HeaderTemplate = BuildGroupHeaderTemplate() });
+
         _movementsGrid = Kit.Table(
             Kit.Col("Fecha", nameof(KardexRow.Date), 130),
             Kit.Col("Producto", nameof(KardexRow.Product)),
@@ -123,8 +131,10 @@ public sealed class InventoryView : UserControl, IRefreshable
         stockHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         stockHeader.Children.Add(Kit.Section("Existencias"));
 
+        _groupButton = Kit.SmallButton("Agrupar por categoría", "GhostButton", ToggleCategoryGrouping);
         var stockActions = Kit.HStack(8,
-            Kit.SmallButton("Ver movimientos", "GhostButton", FilterKardex));
+            Kit.SmallButton("Ver movimientos", "GhostButton", FilterKardex),
+            _groupButton);
         if (App.Session.Role == UserRole.Admin)
         {
             stockActions.Children.Add(Kit.SmallButton("Agregar", "PrimaryButton", AddProduct));
@@ -196,10 +206,7 @@ public sealed class InventoryView : UserControl, IRefreshable
             ? Math.Max(0, options.FindIndex(o => o.Value.Id == id))
             : options.Count > 0 ? 0 : -1;
 
-        _productsGrid.ItemsSource = _products
-            .OrderBy(p => p.Name)
-            .Select(p => new StockRow(p))
-            .ToList();
+        RenderStock();
 
         var lowStock = _products.Count(p => !p.IsService && p.LowStock);
         var costValue = _products.Where(p => !p.IsService).Sum(p => p.Stock * p.Cost);
@@ -211,6 +218,60 @@ public sealed class InventoryView : UserControl, IRefreshable
             $"Valor de venta: $ {retailValue:N2}";
 
         await LoadKardexAsync();
+    }
+
+    /// <summary>
+    /// Dibuja las existencias. En modo agrupado se muestra un encabezado por
+    /// categoría y los productos quedan ordenados por nombre dentro de ella.
+    /// </summary>
+    private void RenderStock()
+    {
+        var ordered = _groupByCategory
+            ? _products.OrderBy(p => p.CategoryName ?? "General", StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            : _products.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
+
+        var rows = ordered.Select(p => new StockRow(p)).ToList();
+
+        if (!_groupByCategory)
+        {
+            _productsGrid.ItemsSource = rows;
+            return;
+        }
+
+        var view = new ListCollectionView(rows);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(StockRow.Category)));
+        view.SortDescriptions.Add(new SortDescription(nameof(StockRow.Category), ListSortDirection.Ascending));
+        view.SortDescriptions.Add(new SortDescription(nameof(StockRow.Name), ListSortDirection.Ascending));
+        _productsGrid.ItemsSource = view;
+    }
+
+    private void ToggleCategoryGrouping()
+    {
+        _groupByCategory = !_groupByCategory;
+        _groupButton.Content = L.T(_groupByCategory ? "Ver lista simple" : "Agrupar por categoría");
+        _groupButton.ToolTip = L.T(_groupByCategory
+            ? "Vuelve a la lista alfabética sin encabezados de categoría."
+            : "Organiza los productos en grupos por categoría.");
+        RenderStock();
+    }
+
+    private static DataTemplate BuildGroupHeaderTemplate()
+    {
+        const string xaml = """
+            <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Border Background="{DynamicResource SurfaceBrush}" Padding="10,5" Margin="0,6,0,2" CornerRadius="6">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}" FontSize="11"
+                                   Margin="6,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+            """;
+        return (DataTemplate)XamlReader.Parse(xaml);
     }
 
     private async Task LoadKardexAsync()

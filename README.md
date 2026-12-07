@@ -208,7 +208,10 @@ mantienen las **dos versiones más recientes**: las anteriores se retiran de Git
   automáticamente al llegar la medianoche local (12:00 a. m.) cualquier turno del día anterior que
   siga abierto: usa lo esperado como contado, deja diferencia cero y lo marca con la nota
   «Cierre automático al llegar la medianoche». Si el servicio estuvo apagado, recupera el cierre al
-  arrancar; un cierre manual simultáneo prevalece sobre el automático.
+  arrancar; un cierre manual simultáneo prevalece sobre el automático. El fondo inicial de un turno
+  abierto solo puede corregirse desde una sesión de **Administrador** con el botón **Modificar saldo
+  inicial**; el cambio pide un motivo, actualiza el movimiento de apertura, recalcula el esperado y
+  queda anotado en el turno.
 - Ventas de productos, tiempo y consumos de sesión.
 - Formas de pago: efectivo en bolívares, efectivo en dólares, tarjeta, transferencia,
   **Pago Móvil**, **Biopago**, saldo del cliente, mixto y pendiente (cargado a la sesión).
@@ -248,7 +251,11 @@ mantienen las **dos versiones más recientes**: las anteriores se retiran de Git
   venta y en la pantalla del cliente. El menú de clic derecho permite editar, activar, desactivar o
   eliminar el producto (solo administrador).
 - **Eliminación desde el catálogo** de productos, categorías, tarifas, paquetes de tiempo y zonas;
-  las ventas y movimientos históricos se conservan.
+  las ventas y movimientos históricos se conservan. En *Productos y tarifas*, las pestañas
+  **Productos** y **Tarifas de tiempo** ofrecen **Agregar / Editar / Eliminar** con sus formularios.
+- **Existencias agrupadas por categoría**: el botón **Agrupar por categoría** de *Inventario* muestra
+  un encabezado por categoría con su cantidad y ordena los productos por nombre dentro del grupo;
+  **Ver lista simple** vuelve al orden alfabético.
 - Servicios sin control de stock (impresión, escaneo, fotocopias).
 - Compras a proveedores que actualizan stock y costo.
 - **Saldos y abonos a proveedores**: compras menos pagos, con abonos en efectivo, tarjeta o

@@ -47,6 +47,8 @@ public record SaleDto(
     CustomerDocumentType? CustomerDocumentType = null);
 
 public record CashOpenRequest(decimal OpeningAmount, decimal? ExchangeRate, string? Notes);
+/// <summary>Corrección del fondo inicial de un turno abierto. Solo la usa un administrador.</summary>
+public record CashOpeningAdjustmentRequest(decimal OpeningAmount, string? Reason);
 public record CashCloseRequest(decimal ClosingAmount, string? Notes);
 public record CashMovementRequest(CashMovementType Type, PaymentMethod Method, decimal Amount, string Description);
 public record CashMovementDto(long Id, CashMovementType Type, PaymentMethod Method, decimal Amount, decimal AmountVes, string Description, DateTime CreatedUtc);

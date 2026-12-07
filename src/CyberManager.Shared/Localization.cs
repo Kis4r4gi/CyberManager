@@ -730,6 +730,19 @@ public static class L
                 "Select a product to view its movements.",
             ["Consulta las existencias y los movimientos del inventario."] =
                 "Views stock and inventory movements.",
+            ["Agrupar por categoría"] = "Group by category",
+            ["Ver lista simple"] = "Show simple list",
+            ["Vuelve a la lista alfabética sin encabezados de categoría."] =
+                "Returns to the alphabetical list without category headers.",
+            ["Organiza los productos en grupos por categoría."] =
+                "Groups products by category.",
+            ["Modificar saldo inicial"] = "Edit opening balance",
+            ["Saldo inicial actual"] = "Current opening balance",
+            ["Esperado actual"] = "Current expected amount",
+            ["Nuevo saldo inicial (USD)"] = "New opening balance (USD)",
+            ["Motivo del ajuste (opcional)"] = "Adjustment reason (optional)",
+            ["El cambio queda anotado en el turno, actualiza el fondo inicial y recalcula el efectivo esperado."] =
+                "The change is recorded in the shift, updates the opening balance and recalculates the expected cash.",
             ["Cambiar nombre"] = "Rename",
             ["Cambia el nombre del equipo seleccionado."] = "Renames the selected station.",
             ["Editar conexión"] = "Edit connection",

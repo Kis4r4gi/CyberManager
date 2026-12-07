@@ -330,6 +330,14 @@ public sealed class CashView : UserControl, IRefreshable
 
         _sessionPanel.Children.Add(buttons);
 
+        if (App.Session.Role == UserRole.Admin)
+        {
+            var editOpening = Kit.Button("Modificar saldo inicial", "GhostButton", OpenOpeningDialog);
+            editOpening.Margin = new Thickness(0, 8, 0, 0);
+            editOpening.Padding = new Thickness(10, 9, 10, 9);
+            _sessionPanel.Children.Add(editOpening);
+        }
+
         _sessionPanel.Children.Add(new TextBlock
         {
             Text = "El cierre compara el efectivo contado con el esperado y guarda la diferencia.",
@@ -368,6 +376,21 @@ public sealed class CashView : UserControl, IRefreshable
             await App.Api.CashMovementAsync(dialog.Result);
             await RefreshAsync();
         }, "No se pudo registrar el movimiento");
+    }
+
+    /// <summary>Solo un administrador puede corregir el fondo con el que se abrió el turno.</summary>
+    private void OpenOpeningDialog()
+    {
+        if (_cash is null || App.Session.Role != UserRole.Admin) return;
+
+        var dialog = new CashOpeningDialog(_cash) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        _ = Ui.Run(async () =>
+        {
+            await App.Api.CashAdjustOpeningAsync(dialog.Result);
+            await RefreshAsync();
+        }, "No se pudo modificar el saldo inicial");
     }
 
     private void OpenCloseDialog()
@@ -438,6 +461,37 @@ public sealed class CashMovementDialog : FormDialog
             : _descriptionBox.Text.Trim();
 
         Result = new CashMovementRequest(type, method, amount, description);
+        base.OnAccept();
+    }
+}
+
+public sealed class CashOpeningDialog : FormDialog
+{
+    private readonly TextBox _amountBox;
+    private readonly TextBox _reasonBox;
+
+    public CashOpeningAdjustmentRequest? Result { get; private set; }
+
+    public CashOpeningDialog(CashSessionDto cash)
+        : base("Modificar saldo inicial",
+            "Solo el Administrador puede corregir el fondo con el que se abrió este turno.")
+    {
+        AddRow("Fondo inicial actual", $"$ {cash.OpeningAmount:N2}");
+        AddRow("Esperado actual", $"$ {cash.ExpectedAmount:N2}");
+        AddSeparator();
+
+        _amountBox = Add(new TextBox { Text = cash.OpeningAmount.ToString("N2") },
+            "Nuevo saldo inicial (USD)");
+        _reasonBox = Add(new TextBox(), "Motivo del ajuste (opcional)");
+
+        AddNote("El cambio queda anotado en el turno, actualiza el fondo inicial y recalcula el efectivo esperado.");
+    }
+
+    protected override void OnAccept()
+    {
+        var amount = ParseDecimal(_amountBox, "Saldo inicial");
+        Result = new CashOpeningAdjustmentRequest(amount,
+            string.IsNullOrWhiteSpace(_reasonBox.Text) ? null : _reasonBox.Text.Trim());
         base.OnAccept();
     }
 }

@@ -132,7 +132,7 @@ public sealed class ProductsView : UserControl, IRefreshable
     {
         var buttons = new List<FrameworkElement>
         {
-            Kit.Button("Nuevo producto", "PrimaryButton", NewProduct),
+            Kit.Button("Agregar", "PrimaryButton", NewProduct),
             Kit.Button("Editar", "GhostButton", EditProduct),
             Kit.Button("Activar / desactivar", "GhostButton", ToggleProduct),
             Kit.Button("Eliminar", "DangerButton", DeleteProduct)
@@ -367,7 +367,7 @@ public sealed class ProductsView : UserControl, IRefreshable
     private Grid BuildRateTab()
     {
         var actions = Kit.HStack(8,
-            Kit.Button("Nueva tarifa", "PrimaryButton", NewRate),
+            Kit.Button("Agregar", "PrimaryButton", NewRate),
             Kit.Button("Editar", "GhostButton", EditRate),
             Kit.Button("Eliminar", "DangerButton", DeleteRate));
 

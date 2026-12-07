@@ -149,6 +149,8 @@ public class CyberApi : ApiClient
     // ---- caja ----
     public Task<CashSessionDto> CashCurrentAsync() => GetAsync<CashSessionDto>("/api/cash/current");
     public Task<CashSessionDto> CashOpenAsync(CashOpenRequest req) => PostAsync<CashSessionDto>("/api/cash/open", req);
+    public Task<CashSessionDto> CashAdjustOpeningAsync(CashOpeningAdjustmentRequest req)
+        => PostAsync<CashSessionDto>("/api/cash/opening-amount", req);
     public Task<CashSessionDto> CashCloseAsync(CashCloseRequest req) => PostAsync<CashSessionDto>("/api/cash/close", req);
     public Task<CashSessionDto> CashMovementAsync(CashMovementRequest req) => PostAsync<CashSessionDto>("/api/cash/movements", req);
     public Task<List<CashReportRow>> CashHistoryAsync(DateTime from, DateTime to)

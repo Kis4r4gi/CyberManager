@@ -143,6 +143,23 @@ binarios y se reinició; `last-update.json` quedó en `completed` a las 22:09:39
 respondió **1.7.3**. La base siguió con 160.813.056 bytes y `appsettings.json` conservó el mismo
 hash que el respaldo. La descarga temporal se elimina de `%ProgramData%\CyberManager\Updates`.
 
+### Inventario por categoría y saldo inicial protegido (1.7.4, 2026-12-07)
+
+- **Inventario por categoría**: el botón **Agrupar por categoría** de *Inventario → Existencias*
+  reorganiza la tabla con un encabezado por categoría (con su cantidad) y los productos ordenados
+  por nombre dentro de cada grupo; **Ver lista simple** vuelve al orden alfabético. Los productos sin
+  categoría se agrupan como **General**.
+- **Saldo inicial solo para el Administrador**: cuando hay un turno abierto y la sesión es de rol
+  Administrador, *Caja* muestra el botón **Modificar saldo inicial**. El diálogo pide el nuevo fondo
+  y el motivo; el servidor comprueba el rol, actualiza el movimiento de apertura, recalcula el
+  efectivo esperado y deja constancia en las notas del turno. Un cajero que invoque el endpoint
+  `POST /api/cash/opening-amount` recibe **403**.
+- **Productos y tarifas**: los botones **Agregar / Editar / Eliminar** de las pestañas *Productos* y
+  *Tarifas de tiempo* abren sus formularios y guardan los cambios en el catálogo.
+- **Verificación**: compilación Release sin advertencias; servidor de prueba con base nueva: apertura
+  de caja por $100, ajuste del administrador a $250 (esperado 250 y movimiento de apertura
+  actualizado), rechazo **403** para el cajero y cierre correcto.
+
 ---
 
 ## Arquitectura
@@ -214,7 +231,9 @@ Credenciales demo: `admin` / `admin123` y `cajero` / `cajero123`.
 
 ### Caja, ventas y facturación
 
-- Apertura/cierre de caja con fondo, esperado, contado y diferencia.
+- Apertura/cierre de caja con fondo, esperado, contado y diferencia. El fondo de un turno abierto
+  solo puede corregirlo el Administrador (botón **Modificar saldo inicial**, con motivo y registro
+  en las notas del turno).
 - Formas de pago: `Cash`, `CashUsd`, `Card`, `Transfer`, `PagoMovil`, `Biopago`,
   `CustomerBalance`, `Mixed` y `Pending`.
 - Precios con IVA incluido, RIF del negocio y del cliente, numeración de facturas y notas de
@@ -226,7 +245,8 @@ Credenciales demo: `admin` / `admin123` y `cajero` / `cajero123`.
 
 ### Inventario, compras y proveedores
 
-- Productos por categoría con SKU, costo, precio, stock, stock mínimo y servicios sin stock.
+- Productos por categoría con SKU, costo, precio, stock, stock mínimo y servicios sin stock. La tabla
+  de existencias se puede **agrupar por categoría** con encabezados y conteo.
 - Compras que actualizan stock y costo; kardex de movimientos.
 - **Saldos de proveedores** = compras − pagos, con abonos en efectivo, tarjeta o transferencia,
   referencia, notas e historial. Los abonos en efectivo requieren caja abierta y mueven caja;

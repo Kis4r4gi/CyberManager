@@ -92,6 +92,12 @@ public static class OperationEndpoints
         g.MapPost("/open", async (CashOpenRequest req, ClaimsPrincipal user, CashService cash) =>
             Results.Ok(await cash.OpenAsync(req, user.UserId())));
 
+        // Solo el Administrador puede corregir el fondo inicial de un turno ya abierto.
+        g.MapPost("/opening-amount", async (CashOpeningAdjustmentRequest req, ClaimsPrincipal user,
+                CashService cash) =>
+            Results.Ok(await cash.AdjustOpeningAmountAsync(req, user.UserId())))
+            .RequireAuthorization("Admin");
+
         g.MapPost("/close", async (CashCloseRequest req, ClaimsPrincipal user, CashService cash) =>
             Results.Ok(await cash.CloseAsync(req, user.UserId())));
 

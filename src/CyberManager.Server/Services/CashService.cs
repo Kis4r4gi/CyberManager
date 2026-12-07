@@ -119,6 +119,50 @@ public class CashService
         return await ToDtoAsync(cs);
     }
 
+    /// <summary>
+    /// Corrige el fondo inicial del turno abierto. El endpoint está restringido al rol
+    /// Administrador; el cambio se anota en el turno para conservar la trazabilidad y
+    /// recalcula el efectivo esperado de inmediato.
+    /// </summary>
+    public async Task<CashSessionDto> AdjustOpeningAmountAsync(CashOpeningAdjustmentRequest req, int userId)
+    {
+        if (req.OpeningAmount < 0)
+            throw new AppException("El saldo inicial no puede ser negativo.");
+
+        var cs = await GetOpenAsync() ?? throw new AppException("No hay una caja abierta.", 409);
+        var previous = cs.OpeningAmount;
+        if (previous == req.OpeningAmount) return await ToDtoAsync(cs);
+
+        var rate = cs.OpeningExchangeRate > 0 ? cs.OpeningExchangeRate : await _rates.GetRateAsync();
+        var opening = cs.Movements.FirstOrDefault(m => m.Type == CashMovementType.Opening);
+        if (opening is null)
+        {
+            opening = new CashMovement
+            {
+                CashSessionId = cs.Id,
+                Type = CashMovementType.Opening,
+                PaymentMethod = PaymentMethod.Cash,
+                ExchangeRate = rate,
+                Description = "Fondo inicial de caja",
+                UserId = userId
+            };
+            _db.CashMovements.Add(opening);
+            cs.Movements.Add(opening);
+        }
+
+        cs.OpeningAmount = req.OpeningAmount;
+        opening.Amount = req.OpeningAmount;
+        opening.AmountVes = Money.ToVes(req.OpeningAmount, rate);
+
+        var reason = string.IsNullOrWhiteSpace(req.Reason) ? string.Empty : $" Motivo: {req.Reason.Trim()}";
+        var note = $"Fondo inicial ajustado por administrador: $ {previous:N2} → $ {req.OpeningAmount:N2} " +
+                   $"({DateTime.Now:dd/MM/yyyy HH:mm}).{reason}";
+        cs.Notes = string.IsNullOrWhiteSpace(cs.Notes) ? note : cs.Notes + Environment.NewLine + note;
+
+        await _db.SaveChangesAsync();
+        return await ToDtoAsync(cs);
+    }
+
     public async Task<CashSessionDto> CloseAsync(CashCloseRequest req, int userId)
     {
         var cs = await GetOpenAsync() ?? throw new AppException("No hay una caja abierta.", 409);
