@@ -2393,6 +2393,20 @@ respuesta OpenAI-compatible.
   agotarse se muestran solo las reglas. Inicialmente era solo configuración; la nueva `BaseUrl`/`Model`
   y el prompt corregido quedaron incluidos en la release 1.3.56.
 
+### Cambio del proveedor de IA a Gemini (2026-12-08)
+
+El solucionador se movió de Pollinations a **Google Gemini** usando su capa compatible con OpenAI:
+
+- `Troubleshoot:Ai:BaseUrl` = `https://generativelanguage.googleapis.com/v1beta/openai`
+- `Troubleshoot:Ai:Model` = `gemini-2.5-flash`
+- `TimeoutSeconds` = 30 (Gemini puede tardar más que el proveedor anónimo)
+- La clave sigue leyéndose de `CYBERMANAGER_AI_API_KEY` (o `Troubleshoot:Ai:ApiKey`).
+
+Se actualizaron tanto `src\CyberManager.Server\appsettings.json` como la configuración de producción
+`C:\CyberManager\Servidor\Server\appsettings.json`, se retiró el marcador `pollinations-free` de la
+variable de máquina y se reinició `CyberManagerServer`. Sin una API key válida de Google AI Studio el
+solucionador sigue funcionando solo con reglas e informa que la IA no está configurada.
+
 ### Buscador de tickets y prompt de IA para Windows (1.3.56, 2026-11-25)
 
 El solucionador indicaba `systemctl` y `/var/log` aunque el agente es un servicio de Windows. Se

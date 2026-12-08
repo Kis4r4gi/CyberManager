@@ -1817,11 +1817,11 @@ Configuración en `appsettings.json` del servidor:
   "MaxLogLines": 120,
   "Ai": {
     "Enabled": true,
-    "BaseUrl": "https://text.pollinations.ai/v1",
-    "Model": "openai-fast",
+    "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "Model": "gemini-2.5-flash",
     "ApiKeyEnvironmentVariable": "CYBERMANAGER_AI_API_KEY",
     "ApiKey": "",
-    "TimeoutSeconds": 20
+    "TimeoutSeconds": 30
   }
 }
 ```
@@ -1830,13 +1830,19 @@ La clave se toma primero de la variable de entorno indicada (`CYBERMANAGER_AI_AP
 y, si no existe, de `Troubleshoot:Ai:ApiKey`. Sin clave, el solucionador sigue funcionando con reglas
 y la vista indica que la IA no está disponible.
 
-**Proveedor gratuito configurado**: `text.pollinations.ai` (modelo `openai-fast`, GPT-OSS 20B) es
-compatible con `/v1/chat/completions`, no exige cuenta ni clave. El servidor sí requiere que la
-variable tenga un valor no vacío, así que se define a nivel de máquina como
-`CYBERMANAGER_AI_API_KEY=pollinations-free` (valor marcador; el proveedor anónimo lo ignora). El tier
-anónimo permite ~100 respuestas/día y una petición cada 45 s; si se agota, el solucionador muestra
-solo las reglas. Para usar otro proveedor (Groq, OpenRouter, OpenAI, etc.), cambie `BaseUrl`, `Model`
-y el valor real de la variable de entorno.
+**Proveedor configurado**: Google **Gemini** mediante su capa compatible con la API de OpenAI
+(`https://generativelanguage.googleapis.com/v1beta/openai`, modelo `gemini-2.5-flash`). Requiere una
+API key gratuita de [Google AI Studio](https://aistudio.google.com/apikey). Guárdela en la variable
+de máquina `CYBERMANAGER_AI_API_KEY` y reinicie el servidor:
+
+```powershell
+[Environment]::SetEnvironmentVariable('CYBERMANAGER_AI_API_KEY','SU_CLAVE_DE_GEMINI','Machine')
+Restart-ScheduledTask -TaskName 'CyberManagerServer'
+```
+
+El nivel gratuito de Gemini tiene cuota diaria y límite de peticiones por minuto; si se agota, el
+solucionador muestra solo las reglas. Para usar otro proveedor (Groq, OpenRouter, OpenAI, etc.),
+cambie `BaseUrl`, `Model` y el valor real de la variable de entorno.
 
 **La consola no conecta con el servidor**
 
