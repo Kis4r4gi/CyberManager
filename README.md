@@ -1804,8 +1804,11 @@ La consola incluye la vista **Sistema → Solucionador**. Combina reglas determi
 opcional generada por un proveedor compatible con la API de chat de OpenAI.
 
 - Endpoint: `POST /api/troubleshoot/diagnose` (rol `Admin`).
-- Cuerpo: `{ "includeLogs": true, "useAi": true }`. En la vista, **Analizar con IA** usa `true` y
-  **Solo reglas** usa `false`.
+- Cuerpo: `{ "includeLogs": true, "useAi": true, "problem": "La estación 3 no permite cobrar" }`.
+  En la vista, **Analizar con IA** usa `true` y **Solo reglas** usa `false`.
+- **Describe el problema**: cuadro de texto libre (opcional, hasta 1500 caracteres) donde el
+  administrador explica qué falla o qué quiere revisar. Se sanitiza y se envía como la consulta
+  principal del prompt de IA, junto con los hallazgos, los equipos y los registros.
 - El diagnóstico **no ejecuta acciones**: solo informa hallazgos y sugiere pasos.
 - Antes de enviar cualquier dato se sanitizan tokens, correos, RIF, direcciones IP y números largos.
 

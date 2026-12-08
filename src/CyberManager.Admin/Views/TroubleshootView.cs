@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using CyberManager.Shared;
 using CyberManager.Shared.Dtos;
 
 namespace CyberManager.Admin.Views;
@@ -38,6 +39,8 @@ public sealed class TroubleshootView : UserControl, IRefreshable
         Margin = new Thickness(0, 8, 0, 0)
     };
 
+    private readonly TextBox _problemBox = Kit.Multiline(null, 82);
+
     private readonly TextBox _logsText = new()
     {
         IsReadOnly = true,
@@ -72,6 +75,30 @@ public sealed class TroubleshootView : UserControl, IRefreshable
                 () => _ = Ui.Run(() => RunAsync(true), "No se pudo ejecutar el diagnóstico")),
             Kit.Button("Solo reglas", "GhostButton",
                 () => _ = Ui.Run(() => RunAsync(false), "No se pudo ejecutar el diagnóstico"))));
+
+        _problemBox.MaxLength = 1500;
+        _problemBox.ToolTip = L.T("Describe el problema que quieres resolver");
+        _problemBox.Margin = new Thickness(0, 6, 0, 0);
+
+        var problemStack = new StackPanel();
+        problemStack.Children.Add(Kit.Section("Describe el problema"));
+        problemStack.Children.Add(new TextBlock
+        {
+            Text = L.T("Escribe lo que falla o lo que quieres revisar. La IA lo usará junto con el " +
+                       "diagnóstico automático; el análisis no ejecuta acciones."),
+            Style = Kit.Style("Muted"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        problemStack.Children.Add(_problemBox);
+        problemStack.Children.Add(new TextBlock
+        {
+            Text = L.T("Ejemplo: «La estación 3 se queda en la pantalla bloqueada y no permite cobrar»."),
+            Style = Kit.Style("Muted"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 0)
+        });
+        root.Children.Add(Card(problemStack));
 
         root.Children.Add(_stats);
 
@@ -110,9 +137,11 @@ public sealed class TroubleshootView : UserControl, IRefreshable
     private async Task RunAsync(bool useAi)
     {
         _summaryText.Text = "Analizando el estado del servidor y los equipos…";
+        var problem = (_problemBox.Text ?? string.Empty).Trim();
         var report = await App.Api.DiagnoseAsync(new TroubleshootRequestDto(
             IncludeLogs: true,
-            UseAi: useAi));
+            UseAi: useAi,
+            Problem: problem.Length == 0 ? null : problem));
         _report = report;
         Render();
     }

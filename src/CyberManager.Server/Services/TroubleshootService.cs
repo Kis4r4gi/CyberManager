@@ -206,9 +206,12 @@ public sealed class TroubleshootService
               $"{findings.Count(f => f.Severity == TroubleshootSeverity.Info)} informativos.";
 
         var aiConfigured = IsAiEnabled() && !string.IsNullOrWhiteSpace(ResolveApiKey());
+        var problem = string.IsNullOrWhiteSpace(request.Problem)
+            ? null
+            : Sanitize(Trim(request.Problem, 1500));
         var (aiUsed, explanation, aiError) = request.UseAi
             ? await ExplainAsync(BuildPrompt(findings, stations, offline, activeSessions.Count,
-                updateStatus, logExcerpts, logs, onlineCount), ct)
+                updateStatus, logExcerpts, logs, onlineCount, problem), ct)
             : (false, "Análisis de IA omitido: se ejecutaron solo las reglas.", null);
 
         _log.LogInformation("Diagnóstico ejecutado: {Findings} hallazgos, IA={AiUsed}, error IA={AiError}",
@@ -236,7 +239,8 @@ public sealed class TroubleshootService
         ClientUpdateStatusDto updateStatus,
         List<string> logExcerpts,
         List<string> allLogs,
-        int onlineCount)
+        int onlineCount,
+        string? problem)
     {
         var hardwareLines = allLogs
             .Where(l => l.Contains("Diagnóstico de equipo", StringComparison.OrdinalIgnoreCase) ||
@@ -246,6 +250,7 @@ public sealed class TroubleshootService
 
         var snapshot = new
         {
+            problema = problem,
             servidor = new
             {
                 version = AppInfo.Version,
@@ -293,7 +298,9 @@ public sealed class TroubleshootService
                "servicio de Windows «CyberManagerAgent». Analiza el siguiente diagnóstico y responde en " +
                "español, en máximo 12 líneas, sin inventar datos. Indica la causa más probable, los pasos " +
                "concretos de verificación y una recomendación priorizando la seguridad de los cobros y la " +
-               "disponibilidad de los equipos. Usa exclusivamente herramientas de Windows: " +
+               "disponibilidad de los equipos. Si el campo «problema» no está vacío, úsalo como la consulta " +
+               "principal: relaciónalo con los hallazgos y los registros, y responde directamente a lo que " +
+               "el usuario describe antes de dar recomendaciones generales. Usa exclusivamente herramientas de Windows: " +
                "`Get-Service CyberManagerAgent`, `sc.exe query CyberManagerAgent`, el Visor de eventos de " +
                "Windows, `Test-NetConnection <IP> -Port 5080` y la consola de CyberManager para publicar " +
                "actualizaciones o reparar el agente. No menciones systemctl, /var/log ni comandos de Linux. " +

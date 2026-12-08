@@ -15,11 +15,11 @@ arquitectura (x86/x64).
 
 La solución compila con **0 errores** y **0 advertencias**. Se generan **dos instaladores**:
 **Servidor** y **Estación**. Cada uno incluye los payloads de x64 y x86 y selección automática de la
-arquitectura al instalar. La versión actual es **1.7.6**: instaladores en `dist\` y `artifacts\`
+arquitectura al instalar. La versión actual es **1.7.7**: instaladores en `dist\` y `artifacts\`
 (servidor, estación, agente x64 y paquetes de actualización del servidor x64/x86), con release
-publicada en GitHub. En `artifacts` y en GitHub se conservan solo **1.7.6 y 1.7.5**. La instalación
-de este equipo está activa en `C:\CyberManager\Servidor`: servidor **1.7.6** como tarea programada
-`CyberManagerServer`, consola 1.7.6, base de datos real y `appsettings.json` conservados. Los
+publicada en GitHub. En `artifacts` y en GitHub se conservan solo **1.7.7 y 1.7.6**. La instalación
+de este equipo está activa en `C:\CyberManager\Servidor`: servidor **1.7.7** como tarea programada
+`CyberManagerServer`, consola 1.7.7, base de datos real y `appsettings.json` conservados. Los
 equipos de la red resuelven el servidor por descubrimiento. La limpieza autorizada de versiones
 anteriores liberó **50,77 GB**; los respaldos de la base se conservaron.
 
@@ -2410,6 +2410,15 @@ solucionador sigue funcionando solo con reglas e informa que la IA no está conf
 Con la clave instalada, `gemini-2.5-flash` devolvió HTTP 404 porque Google lo retiró para cuentas
 nuevas y recomendó `gemini-3.5-flash-lite`; tras el cambio, `POST /api/troubleshoot/diagnose` con
 `useAi=true` devolvió `aiConfigured=true`, `aiUsed=true`, sin error, y una explicación en español.
+
+### Campo para describir el problema (1.7.7, 2026-12-08)
+
+La vista **Sistema → Solucionador** ahora incluye el cuadro multilínea **Describe el problema**
+(opcional, máximo 1500 caracteres). El texto se sanitiza y viaja en `TroubleshootRequestDto.Problem`;
+el servidor lo coloca como `problema` dentro del diagnóstico y el prompt de IA lo prioriza como
+consulta principal, relacionándolo con los hallazgos y los registros. **Solo reglas** sigue
+ejecutándose sin IA e ignora la descripción. El límite del campo y las etiquetas están traducidos al
+inglés.
 
 ### Buscador de tickets y prompt de IA para Windows (1.3.56, 2026-11-25)
 

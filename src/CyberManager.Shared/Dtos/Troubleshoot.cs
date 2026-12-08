@@ -11,7 +11,8 @@ public enum TroubleshootSeverity
 /// <summary>Opciones de una ejecución del diagnóstico.</summary>
 /// <param name="IncludeLogs">Incluye un extracto sanitizado de los registros del servidor.</param>
 /// <param name="UseAi">Pide una explicación al proveedor de IA en la nube.</param>
-public record TroubleshootRequestDto(bool IncludeLogs = true, bool UseAi = true);
+/// <param name="Problem">Descripción libre del problema que el usuario quiere resolver.</param>
+public record TroubleshootRequestDto(bool IncludeLogs = true, bool UseAi = true, string? Problem = null);
 
 /// <summary>Hallazgo determinista obtenido del estado del servidor y los equipos.</summary>
 public record TroubleshootFindingDto(

@@ -729,6 +729,14 @@ public static class L
             ["Buscar paquete"] = "Search package",
             ["Buscar zona por nombre"] = "Search for a zone by name",
             ["Buscar zona"] = "Search zone",
+            ["Describe el problema"] = "Describe the problem",
+            ["Describe el problema que quieres resolver"] = "Describe the problem you want to solve",
+            ["Escribe lo que falla o lo que quieres revisar. La IA lo usará junto con el " +
+             "diagnóstico automático; el análisis no ejecuta acciones."] =
+                "Write what is failing or what you want to check. The AI will use it along with the " +
+                "automatic diagnosis; the analysis does not execute actions.",
+            ["Ejemplo: «La estación 3 se queda en la pantalla bloqueada y no permite cobrar»."] =
+                "Example: \"Station 3 stays on the locked screen and does not allow checkout\".",
             ["Número que aparece en Administración > Equipos"] =
                 "Number shown in Administration > Stations",
             ["Inventario"] = "Inventory",
