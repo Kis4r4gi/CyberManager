@@ -161,11 +161,11 @@ hash que el respaldo. La descarga temporal se elimina de `%ProgramData%\CyberMan
 - **Verificación**: compilación Release sin advertencias; servidor de prueba con base nueva: apertura
   de caja por $100, ajuste del administrador a $250 (esperado 250 y movimiento de apertura
   actualizado), rechazo **403** para el cajero y cierre correcto. Los paquetes publicados 1.7.4,
-  1.7.5 y 1.7.6 se aplicaron a la instalación real con `actualizar-servidor.ps1`: respaldos
-  `_server-pre-1.7.4-20261207-002110`, `_server-pre-1.7.5-20261207-065212` y
-  `_server-pre-1.7.6-*`, base de 160.813.056 bytes y `appsettings.json` (SHA-256 idéntico al
-  respaldo) conservados, `/api/health` en **1.7.6**, `last-update.json` en `completed` y consola
-  1.7.6 desplegada.
+  1.7.5, 1.7.6 y 1.7.7 se aplicaron a la instalación real con `actualizar-servidor.ps1`: respaldos
+  `_server-pre-1.7.4-20261207-002110`, `_server-pre-1.7.5-20261207-065212`,
+  `_server-pre-1.7.6-20261207-170118` y `_server-pre-1.7.7-20261208-175042`, base de 160.813.056
+  bytes y `appsettings.json` (SHA-256 idéntico al respaldo) conservados, `/api/health` en **1.7.7**,
+  `last-update.json` en `completed` y consola 1.7.7 desplegada.
 
 ---
 
@@ -2419,6 +2419,13 @@ el servidor lo coloca como `problema` dentro del diagnóstico y el prompt de IA 
 consulta principal, relacionándolo con los hallazgos y los registros. **Solo reglas** sigue
 ejecutándose sin IA e ignora la descripción. El límite del campo y las etiquetas están traducidos al
 inglés.
+
+**Verificación**: compilación Release con 0 errores y 0 advertencias; paquete 1.7.7 aplicado a la
+instalación real con respaldo `_server-pre-1.7.7-20261208-175042`; `/api/health` → `1.7.7 ok`;
+`appsettings.json` con SHA-256 idéntico al respaldo. Con el problema «La estación 3 se queda en la
+pantalla bloqueada y no permite cobrar», `POST /api/troubleshoot/diagnose` devolvió
+`aiConfigured=true`, `aiUsed=true`, sin error, y una explicación centrada en esa estación; con
+`useAi=false` devolvió los 3 hallazgos de reglas sin llamar a la IA.
 
 ### Buscador de tickets y prompt de IA para Windows (1.3.56, 2026-11-25)
 
