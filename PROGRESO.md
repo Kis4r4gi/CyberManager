@@ -2398,7 +2398,7 @@ respuesta OpenAI-compatible.
 El solucionador se movió de Pollinations a **Google Gemini** usando su capa compatible con OpenAI:
 
 - `Troubleshoot:Ai:BaseUrl` = `https://generativelanguage.googleapis.com/v1beta/openai`
-- `Troubleshoot:Ai:Model` = `gemini-2.5-flash`
+- `Troubleshoot:Ai:Model` = `gemini-3.5-flash-lite` (Google retiró `gemini-2.5-flash` para cuentas nuevas)
 - `TimeoutSeconds` = 30 (Gemini puede tardar más que el proveedor anónimo)
 - La clave sigue leyéndose de `CYBERMANAGER_AI_API_KEY` (o `Troubleshoot:Ai:ApiKey`).
 
@@ -2406,6 +2406,10 @@ Se actualizaron tanto `src\CyberManager.Server\appsettings.json` como la configu
 `C:\CyberManager\Servidor\Server\appsettings.json`, se retiró el marcador `pollinations-free` de la
 variable de máquina y se reinició `CyberManagerServer`. Sin una API key válida de Google AI Studio el
 solucionador sigue funcionando solo con reglas e informa que la IA no está configurada.
+
+Con la clave instalada, `gemini-2.5-flash` devolvió HTTP 404 porque Google lo retiró para cuentas
+nuevas y recomendó `gemini-3.5-flash-lite`; tras el cambio, `POST /api/troubleshoot/diagnose` con
+`useAi=true` devolvió `aiConfigured=true`, `aiUsed=true`, sin error, y una explicación en español.
 
 ### Buscador de tickets y prompt de IA para Windows (1.3.56, 2026-11-25)
 

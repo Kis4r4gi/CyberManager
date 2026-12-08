@@ -1818,7 +1818,7 @@ Configuración en `appsettings.json` del servidor:
   "Ai": {
     "Enabled": true,
     "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
-    "Model": "gemini-2.5-flash",
+    "Model": "gemini-3.5-flash-lite",
     "ApiKeyEnvironmentVariable": "CYBERMANAGER_AI_API_KEY",
     "ApiKey": "",
     "TimeoutSeconds": 30
@@ -1831,7 +1831,7 @@ y, si no existe, de `Troubleshoot:Ai:ApiKey`. Sin clave, el solucionador sigue f
 y la vista indica que la IA no está disponible.
 
 **Proveedor configurado**: Google **Gemini** mediante su capa compatible con la API de OpenAI
-(`https://generativelanguage.googleapis.com/v1beta/openai`, modelo `gemini-2.5-flash`). Requiere una
+(`https://generativelanguage.googleapis.com/v1beta/openai`, modelo `gemini-3.5-flash-lite`). Requiere una
 API key gratuita de [Google AI Studio](https://aistudio.google.com/apikey). Guárdela en la variable
 de máquina `CYBERMANAGER_AI_API_KEY` y reinicie el servidor:
 
