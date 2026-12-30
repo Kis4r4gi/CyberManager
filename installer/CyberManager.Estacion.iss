@@ -3,7 +3,6 @@
   #define MyAppVersion "1.0.0"
 #endif
 #define MyDistX64 "..\dist\x64"
-#define MyDistX86 "..\dist\x86"
 #define MyAppPublisher "CyberManager"
 #define MyAppURL "http://127.0.0.1:5080"
 
@@ -22,10 +21,8 @@ OutputBaseFilename=CyberManager-Estacion-{#MyAppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; Un solo instalador para x86 y x64. En equipos de 64 bits se activa el modo de
-; instalación de 64 bits y se copia el payload de dist\x64; en equipos de 32 bits
-; se copia dist\x86.
-ArchitecturesAllowed=x86compatible
+; Instalador exclusivo para Windows de 64 bits (x64), con payload en dist\x64.
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\Client\CyberManager.Client.exe
@@ -56,8 +53,6 @@ spanish.OpeningAgent=Abriendo configuración del agente...
 english.OpeningAgent=Opening agent configuration...
 spanish.InstallingArch64=Se instalará la versión de 64 bits, adecuada para este equipo.
 english.InstallingArch64=The 64-bit version will be installed, which matches this computer.
-spanish.InstallingArch32=Se instalará la versión de 32 bits, adecuada para este equipo.
-english.InstallingArch32=The 32-bit version will be installed, which matches this computer.
 spanish.CloseRunningPrompt=CyberManager está en ejecución.
 english.CloseRunningPrompt=CyberManager is running.
 spanish.CloseRunningHint=Para actualizar es necesario cerrar el cliente y el agente. ¿Desea cerrarlos ahora?
@@ -102,21 +97,15 @@ Name: "vncserver"; Description: "{cm:InstallVncServer}"; GroupDescription: "{cm:
 
 [Files]
 Source: "{#MyDistX64}\Client\*"; DestDir: "{app}\Client"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsX64InstallMode
-Source: "{#MyDistX86}\Client\*"; DestDir: "{app}\Client"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsX86InstallMode
 Source: "{#MyDistX64}\Agent\*"; DestDir: "{app}\Agent"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsX64InstallMode
-Source: "{#MyDistX86}\Agent\*"; DestDir: "{app}\Agent"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsX86InstallMode
 Source: "{#MyDistX64}\Scripts\*"; DestDir: "{app}\scripts"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsX64InstallMode
-Source: "{#MyDistX86}\Scripts\*"; DestDir: "{app}\scripts"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsX86InstallMode
 Source: "{#MyDistX64}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme; Check: IsX64InstallMode
-Source: "{#MyDistX86}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme; Check: IsX86InstallMode
 ; Desinstalador independiente compartido por el servidor y la estación.
 ; uninsneveruninstall evita que el desinstalador de un componente borre el del otro.
 Source: "{#MyDistX64}\Uninstaller\*"; DestDir: "{commonappdata}\CyberManager"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall; Check: IsX64InstallMode
-Source: "{#MyDistX86}\Uninstaller\*"; DestDir: "{commonappdata}\CyberManager"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall; Check: IsX86InstallMode
 ; TightVNC se distribuye como programa separado (GPLv2) y solo se copia si se marca
 ; la tarea de control remoto. El MSI se guarda para poder desinstalarlo después.
 Source: "vnc\tightvnc-2.8.90-gpl-setup-64bit.msi"; DestDir: "{app}\vnc"; Flags: ignoreversion; Tasks: vncserver; Check: IsX64InstallMode
-Source: "vnc\tightvnc-2.8.90-gpl-setup-32bit.msi"; DestDir: "{app}\vnc"; Flags: ignoreversion; Tasks: vncserver; Check: IsX86InstallMode
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion; Tasks: vncserver
 Source: "..\LICENSE-TightVNC-GPLv2.txt"; DestDir: "{app}"; Flags: ignoreversion; Tasks: vncserver
 
@@ -127,10 +116,6 @@ Type: files; Name: "{app}\Client\Microsoft.DiaSymReader.Native.x86.dll"; Check: 
 Type: files; Name: "{app}\Client\mscordaccore_x86_*.dll"; Check: IsX64InstallMode
 Type: files; Name: "{app}\Agent\Microsoft.DiaSymReader.Native.x86.dll"; Check: IsX64InstallMode
 Type: files; Name: "{app}\Agent\mscordaccore_x86_*.dll"; Check: IsX64InstallMode
-Type: files; Name: "{app}\Client\Microsoft.DiaSymReader.Native.amd64.dll"; Check: IsX86InstallMode
-Type: files; Name: "{app}\Client\mscordaccore_amd64_*.dll"; Check: IsX86InstallMode
-Type: files; Name: "{app}\Agent\Microsoft.DiaSymReader.Native.amd64.dll"; Check: IsX86InstallMode
-Type: files; Name: "{app}\Agent\mscordaccore_amd64_*.dll"; Check: IsX86InstallMode
 ; Limpieza de versiones anteriores. Se eliminan solo los binarios que el
 ; instalador vuelve a copiar; la configuración del agente (appsettings.json y
 ; agent.installed) y la configuración local del cliente no se tocan.
@@ -165,7 +150,6 @@ Name: "{autodesktop}\CyberManager Cliente"; Filename: "{app}\Client\CyberManager
 ; Instala TightVNC en modo silencioso si se marcó la tarea de control remoto. La
 ; contraseña se pasa en un archivo temporal para no exponerla en la línea de comandos.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\instalar-vnc.ps1"" -Action Install -Mode Server -Component estacion -Port {code:GetVncPort} -PasswordFile ""{tmp}\cybermanager-vnc.pwd"" -MsiPath ""{app}\vnc\tightvnc-2.8.90-gpl-setup-64bit.msi"""; StatusMsg: "{cm:InstallingVnc}"; Flags: runhidden waituntilterminated; Check: ShouldInstallVncServer and IsX64InstallMode
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\instalar-vnc.ps1"" -Action Install -Mode Server -Component estacion -Port {code:GetVncPort} -PasswordFile ""{tmp}\cybermanager-vnc.pwd"" -MsiPath ""{app}\vnc\tightvnc-2.8.90-gpl-setup-32bit.msi"""; StatusMsg: "{cm:InstallingVnc}"; Flags: runhidden waituntilterminated; Check: ShouldInstallVncServer and IsX86InstallMode
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoExit -ExecutionPolicy Bypass -File ""{app}\scripts\configurar-agente.ps1"""; Description: "{cm:ConfigureAgent}"; StatusMsg: "{cm:OpeningAgent}"; Flags: postinstall nowait skipifsilent
 ; Inicio elevado: registra la tarea programada que abre el cliente con permisos de
 ; administrador sin mostrar el UAC en cada inicio de sesión.
@@ -196,10 +180,6 @@ begin
   Result := Is64BitInstallMode;
 end;
 
-function IsX86InstallMode(): Boolean;
-begin
-  Result := not Is64BitInstallMode;
-end;
 
 function IsProcessRunning(const ImageName: String): Boolean;
 var
@@ -393,7 +373,6 @@ begin
   if Is64BitInstallMode then
     ArchInfo := ExpandConstant('{cm:InstallingArch64}')
   else
-    ArchInfo := ExpandConstant('{cm:InstallingArch32}');
 
   WizardForm.WelcomeLabel2.Caption :=
     WizardForm.WelcomeLabel2.Caption + #13#10#13#10 + ArchInfo;

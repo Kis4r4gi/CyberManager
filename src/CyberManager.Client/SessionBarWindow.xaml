@@ -55,11 +55,8 @@
                                Style="{StaticResource Muted}" />
                 </StackPanel>
 
-                <Button Content="Pedir productos" Style="{StaticResource PrimaryButton}"
-                        Padding="10,6" FontSize="11" Click="Order_Click"
-                        ToolTip="Abre el pedido de productos." />
                 <Button x:Name="AccountButton" Content="Mi cuenta" Style="{StaticResource GhostButton}"
-                        Padding="9,6" FontSize="11" Margin="6,0,0,0" Click="Account_Click"
+                        Padding="9,6" FontSize="11" Click="Account_Click"
                         ToolTip="Muestra el consumo de la sesión." />
                 <Button x:Name="RechargeButton" Content="Recargar" Style="{StaticResource GhostButton}"
                         Padding="9,6" FontSize="11" Margin="6,0,0,0" Click="Recharge_Click"

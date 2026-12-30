@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
 using CyberManager.Shared;
@@ -72,7 +74,6 @@ public static class Kit
         ["Enviar mensaje"] = "Muestra un mensaje en el equipo.",
         ["Encender"] = "Envía Wake on LAN a los equipos marcados o a toda la lista.",
         ["Encender monitor"] = "Enciende el monitor del equipo.",
-        ["Enviar pedido a la estación"] = "Envía el pedido al administrador.",
         ["Entrar a la consola"] = "Inicia sesión en la consola.",
         ["Exportar copia"] = "Guarda una copia de la base de datos en un archivo.",
         ["Exportar CSV"] = "Exporta los datos a un archivo CSV.",
@@ -103,7 +104,6 @@ public static class Kit
         ["Nuevo producto"] = "Registra un producto nuevo.",
         ["Nuevo usuario"] = "Crea un usuario de la consola.",
         ["Pausar tiempo"] = "Pausa el tiempo de la sesión.",
-        ["Pedir productos"] = "Abre el pedido de productos.",
         ["Poner en mantenimiento"] = "Marca el equipo en mantenimiento.",
         ["Probar conexión"] = "Comprueba la conexión con el servidor.",
         ["Quitar"] = "Quita el elemento de la lista.",
@@ -232,12 +232,131 @@ public static class Kit
         return WithTip(button, content);
     }
 
+    /// <summary>
+    /// Botón desplegable con acciones agrupadas por categorías, separadas por
+    /// encabezados y líneas divisorias para concentrar muchas acciones en un solo botón.
+    /// </summary>
+    public static Button CategoryMenuButton(string content, string style,
+        params (string Category, (string Text, Action Click, bool Danger)[] Items)[] groups)
+    {
+        var button = new Button { Content = L.T(content) + " ▾", Style = Style(style) };
+        var menu = new ContextMenu
+        {
+            Background = Brush("SurfaceBrush"),
+            Foreground = Brush("TextBrush"),
+            BorderBrush = Brush("BorderBrush"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(4),
+            Placement = PlacementMode.Bottom,
+            HorizontalOffset = 0,
+            VerticalOffset = 4,
+            StaysOpen = false,
+            MaxHeight = 460
+        };
+
+        foreach (var (category, items) in groups)
+        {
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new Separator { Margin = new Thickness(0, 4, 0, 4) });
+
+            menu.Items.Add(new MenuItem
+            {
+                Header = L.T(category).ToUpperInvariant(),
+                FontWeight = FontWeights.Bold,
+                Foreground = Brush("AccentBrush"),
+                FontSize = 10.5,
+                Padding = new Thickness(12, 6, 12, 4),
+                IsHitTestVisible = false
+            });
+
+            foreach (var (text, click, danger) in items)
+            {
+                var item = new MenuItem
+                {
+                    Header = L.T(text),
+                    Foreground = Brush(danger ? "DangerBrush" : "TextBrush"),
+                    Background = Brushes.Transparent,
+                    Padding = new Thickness(16, 8, 14, 8),
+                    FontSize = 12.5
+                };
+                item.Click += (_, _) => click();
+                menu.Items.Add(item);
+            }
+        }
+
+        button.ContextMenu = menu;
+        button.Click += (_, _) =>
+        {
+            menu.PlacementTarget = button;
+            menu.IsOpen = true;
+        };
+        return WithTip(button, content);
+    }
+
     public static Button SmallButton(string content, string style, Action click)
     {
         var button = Button(content, style, click);
         button.Padding = new Thickness(10, 5, 10, 5);
         button.FontSize = 12;
         return button;
+    }
+
+    private static Button StepButton(string symbol, Action click, double size = 26)
+    {
+        var button = new Button
+        {
+            Content = symbol,
+            Style = Style("IconButton"),
+            Width = size,
+            Height = size,
+            Padding = new Thickness(0),
+            FontSize = size >= 26 ? 15 : 13,
+            ToolTip = Tip(symbol)
+        };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    /// <summary>Coloca botones «−» y «+» a los lados de una línea de cantidad.</summary>
+    public static StackPanel QuantityButtons(FrameworkElement value, Action onMinus, Action onPlus,
+        double buttonSize = 26)
+        => HStack(2, StepButton("−", onMinus, buttonSize), value, StepButton("+", onPlus, buttonSize));
+
+    /// <summary>
+    /// Campo de cantidad con botones «−» y «+» a los lados. Respeta el mínimo y el
+    /// máximo opcional y acepta tanto valores enteros como decimales.
+    /// </summary>
+    public static StackPanel QuantityStepper(TextBox box, decimal step = 1m,
+        decimal minimum = 0m, decimal? maximum = null, double boxWidth = 64)
+    {
+        var culture = CultureInfo.CurrentCulture;
+
+        string Format(decimal value)
+            => value == Math.Truncate(value)
+                ? value.ToString("0", culture)
+                : value.ToString("0.##", culture);
+
+        void Set(decimal value)
+        {
+            value = maximum is decimal max ? Math.Clamp(value, minimum, max) : Math.Max(value, minimum);
+            box.Text = Format(value);
+        }
+
+        void Step(decimal delta)
+        {
+            var current = decimal.TryParse(box.Text.Trim(), NumberStyles.Any, culture, out var v)
+                ? v : minimum;
+            Set(current + delta);
+        }
+
+        box.Width = boxWidth;
+        box.TextAlignment = TextAlignment.Center;
+        box.VerticalContentAlignment = VerticalAlignment.Center;
+        box.GotFocus += (_, _) => box.SelectAll();
+        box.LostFocus += (_, _) =>
+            Set(decimal.TryParse(box.Text.Trim(), NumberStyles.Any, culture, out var v) ? v : minimum);
+
+        return QuantityButtons(box, () => Step(-step), () => Step(step));
     }
 
     public static StackPanel Stack(Orientation orientation, double gap, params FrameworkElement[] children)

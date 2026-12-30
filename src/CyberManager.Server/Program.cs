@@ -19,6 +19,19 @@ var elevationArgs = args
     .Where(a => !string.Equals(a, "--elevated", StringComparison.OrdinalIgnoreCase))
     .ToArray();
 
+// En la instalación unificada el apphost "CyberManager.exe" es el lanzador:
+// al abrirlo con doble clic deja el servidor activo y abre la consola, sin
+// intentar enlazar de nuevo el puerto 5080 si ya hay un servidor corriendo.
+var isLauncherHost = string.Equals(
+    Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? string.Empty),
+    "CyberManager", StringComparison.OrdinalIgnoreCase);
+
+if (isLauncherHost && !Launcher.HasConsoleFlag(args) && !Launcher.HasStartServerFlag(args))
+{
+    Launcher.RunConsoleLauncher(elevationArgs, Elevation.ResolvePort(elevationArgs));
+    return;
+}
+
 // Modo lanzador único: el servidor queda en segundo plano y se abre la consola.
 if (Launcher.HasConsoleFlag(args))
 {

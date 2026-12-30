@@ -207,11 +207,15 @@ public sealed class SettingsView : UserControl, IRefreshable
         var billing = new UniformGrid { Columns = 2 };
         AddText(billing, "CurrencySymbol", "Símbolo de moneda base", "$");
         AddText(billing, "LocalCurrencySymbol", "Símbolo de moneda local", "Bs");
-        AddText(billing, "DefaultTaxRate", "IVA por defecto (%)", "16");
+        AddText(billing, "DefaultTaxRate", "IVA por defecto (%)", "16",
+            step: 1m, minimum: 0m, maximum: 100m);
         AddText(billing, "InvoicePrefix", "Prefijo de factura", "F");
-        AddText(billing, "ControlNumberStart", "Número de control inicial", "1");
-        AddText(billing, "WarningMinutes", "Aviso antes de terminar (min)", "5");
-        AddText(billing, "GraceMinutes", "Tiempo de gracia (min)", "5");
+        AddText(billing, "ControlNumberStart", "Número de control inicial", "1",
+            step: 1m, minimum: 1m);
+        AddText(billing, "WarningMinutes", "Aviso antes de terminar (min)", "5",
+            step: 1m, minimum: 0m);
+        AddText(billing, "GraceMinutes", "Tiempo de gracia (min)", "5",
+            step: 1m, minimum: 0m);
         panel.Children.Add(billing);
 
         var checks = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 8) };
@@ -223,7 +227,8 @@ public sealed class SettingsView : UserControl, IRefreshable
         var operation = new UniformGrid { Columns = 2 };
         AddPrinter(operation, "PrinterName", "Impresora de tickets (vacío = predeterminada)", "");
         AddPrinter(operation, "WorkPrinterName", "Impresora de trabajo (cierres y reportes)", "");
-        AddText(operation, "TicketCopies", "Copias por ticket (1 a 5)", "1");
+        AddText(operation, "TicketCopies", "Copias por ticket (1 a 5)", "1",
+            step: 1m, minimum: 1m, maximum: 5m);
         panel.Children.Add(operation);
 
         var closingFormat = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 10) };
@@ -1037,8 +1042,10 @@ public sealed class SettingsView : UserControl, IRefreshable
         panel.Children.Add(auto);
 
         var frequency = new UniformGrid { Columns = 2 };
-        AddText(frequency, "BackupIntervalHours", "Frecuencia (horas)", "24");
-        AddText(frequency, "BackupRetention", "Respaldos automáticos a conservar", "30");
+        AddText(frequency, "BackupIntervalHours", "Frecuencia (horas)", "24",
+            step: 1m, minimum: 1m);
+        AddText(frequency, "BackupRetention", "Respaldos automáticos a conservar", "30",
+            step: 1m, minimum: 0m);
         panel.Children.Add(frequency);
 
         panel.Children.Add(Kit.Section("Acciones"));
@@ -1199,7 +1206,8 @@ public sealed class SettingsView : UserControl, IRefreshable
         var bar = new UniformGrid { Columns = 2 };
         AddText(bar, "SessionBarDescription", "Descripción de la barra (opcional)",
             "Mensaje bajo el nombre del equipo");
-        AddText(bar, "SessionBarScale", "Tamaño de la barra (%)", "100");
+        AddText(bar, "SessionBarScale", "Tamaño de la barra (%)", "100",
+            step: 5m, minimum: 70m, maximum: 160m);
         panel.Children.Add(bar);
 
         panel.Children.Add(Kit.Section("Control remoto VNC"));
@@ -1676,7 +1684,7 @@ public sealed class SettingsView : UserControl, IRefreshable
 
         var reminderFields = new UniformGrid { Columns = 2 };
         AddText(reminderFields, "UpdateReminderDelayHours",
-            "Horas de espera después de la publicación", "2");
+            "Horas de espera después de la publicación", "2", step: 1m, minimum: 0m);
         panel.Children.Add(reminderFields);
 
         _updateDetail.Margin = new Thickness(0, 2, 0, 4);
@@ -1692,6 +1700,11 @@ public sealed class SettingsView : UserControl, IRefreshable
         checkUpdates.HorizontalAlignment = HorizontalAlignment.Left;
         checkUpdates.Margin = new Thickness(0, 0, 0, 8);
         panel.Children.Add(checkUpdates);
+
+        var manualUpdate = Kit.Button("Actualizar desde archivo ZIP", "BlueButton", UpdateFromZip);
+        manualUpdate.HorizontalAlignment = HorizontalAlignment.Left;
+        manualUpdate.Margin = new Thickness(0, 0, 0, 8);
+        panel.Children.Add(manualUpdate);
 
         _updateAction = Kit.Button("Actualizar servidor y reiniciar", "PrimaryButton", UpdateNow);
         _updateAction.HorizontalAlignment = HorizontalAlignment.Left;
@@ -1744,7 +1757,8 @@ public sealed class SettingsView : UserControl, IRefreshable
             HorizontalContentAlignment = HorizontalAlignment.Center,
             ToolTip = "Número máximo de equipos (estaciones) permitidos en el servidor"
         };
-        AddText(maxStationsGrid, "MaxStations", "Máximo de equipos", "10");
+        AddText(maxStationsGrid, "MaxStations", "Máximo de equipos", "10",
+            step: 1m, minimum: 1m);
         maxStationsGrid.Children.Add(maxStationsBox);
         panel.Children.Add(maxStationsGrid);
 
@@ -1852,6 +1866,102 @@ public sealed class SettingsView : UserControl, IRefreshable
         {
             _updateBusy = false;
         }
+    }
+
+    private async void UpdateFromZip()
+    {
+        if (Window.GetWindow(this) is not Window owner) return;
+
+        var picker = new OpenFileDialog
+        {
+            Title = "Seleccione el paquete ZIP de actualización",
+            Filter = "Paquete de actualización ZIP (*.zip)|*.zip",
+            Multiselect = false,
+            CheckFileExists = true
+        };
+
+        if (picker.ShowDialog(owner) != true) return;
+
+        var file = new FileInfo(picker.FileName);
+        if (file.Length <= 0)
+        {
+            Ui.Error("El archivo ZIP seleccionado está vacío.", "Actualización manual");
+            return;
+        }
+
+        if (!Ui.Confirm(
+                $"¿Actualizar CyberManager con el archivo {file.Name}? El servidor se reiniciará y se conservarán la base de datos y la configuración.",
+                "Actualización manual"))
+            return;
+
+        await Ui.Run(async () =>
+        {
+            var data = await File.ReadAllBytesAsync(file.FullName);
+            var status = await App.Api.StartManualServerUpdateAsync(file.Name, data);
+
+            var dialog = new UpdateProgressDialog(owner, AppInfo.Version,
+                status.Version ?? "Versión del archivo ZIP");
+            dialog.Show();
+
+            var deadline = DateTime.UtcNow.AddMinutes(15);
+            var leftServer = false;
+
+            while (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(900);
+
+                ServerUpdateStatusDto? current;
+                var reachable = true;
+                try
+                {
+                    current = await App.Api.ServerUpdateStatusAsync();
+                }
+                catch
+                {
+                    current = null;
+                    reachable = false;
+                }
+
+                if (!reachable)
+                {
+                    leftServer = true;
+                    dialog.SetMessage("El servidor se está reiniciando...");
+                    continue;
+                }
+
+                if (current is not null)
+                {
+                    dialog.Apply(current);
+                    if (current.State == "failed")
+                    {
+                        dialog.Fail(current.Error ?? current.Message, current.LogFile);
+                        return;
+                    }
+                    if (current.State == "completed" || current.State == "restarting")
+                        leftServer = true;
+                }
+
+                if (leftServer)
+                {
+                    try
+                    {
+                        var health = await App.Api.HealthAsync();
+                        if (!string.IsNullOrWhiteSpace(status.Version) &&
+                            string.Equals(health.Version, status.Version, StringComparison.OrdinalIgnoreCase))
+                        {
+                            dialog.Complete(status.Version);
+                            return;
+                        }
+                    }
+                    catch
+                    {
+                        // El servidor aún puede estar reiniciándose.
+                    }
+                }
+            }
+
+            dialog.Fail("El servidor no respondió con la versión del paquete. Revise el registro de actualización.");
+        }, "No se pudo iniciar la actualización manual");
     }
 
     private async void UpdateNow()
@@ -2008,13 +2118,17 @@ public sealed class SettingsView : UserControl, IRefreshable
     //  Constructores de campos
     // ============================================================
     private void AddText(Panel parent, string key, string label, string fallback,
-        bool multiline = false, bool fullWidth = false)
+        bool multiline = false, bool fullWidth = false, decimal? step = null,
+        decimal minimum = 0m, decimal? maximum = null)
     {
         var box = multiline ? Kit.Multiline(null, fullWidth ? 72 : 60) : Kit.Input();
         _texts[key] = box;
         _textDefaults[key] = fallback;
 
-        var field = Kit.Field(label, box);
+        FrameworkElement control = step is decimal s
+            ? Kit.QuantityStepper(box, s, minimum, maximum, boxWidth: 68)
+            : box;
+        var field = Kit.Field(label, control);
         field.Margin = new Thickness(0, 0, fullWidth ? 0 : 16, 10);
         parent.Children.Add(field);
     }

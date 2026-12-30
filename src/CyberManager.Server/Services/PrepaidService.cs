@@ -45,8 +45,10 @@ public class PrepaidService
 
     public async Task<PrepaidInfoDto> InfoAsync()
     {
+        // Solo se ofrece el bloque de 30 minutos: cada compra agrega esa misma
+        // cantidad, sin acumular paquetes mayores ni bonos de tiempo.
         var packages = await _db.TimePackages.AsNoTracking()
-            .Where(p => p.Active)
+            .Where(p => p.Active && p.Minutes + p.BonusMinutes == TimeRules.ExtensionMinutes)
             .Select(p => new TimePackageDto(p.Id, p.Name, p.Minutes, p.BonusMinutes, p.Price, p.Active))
             .ToListAsync();
 
@@ -114,8 +116,8 @@ public class PrepaidService
             ?? throw AppException.NotFound("Paquete de tiempo");
 
         var totalMinutes = package.Minutes + package.BonusMinutes;
-        if (totalMinutes <= 0)
-            throw new AppException("El paquete no tiene minutos configurados.");
+        if (totalMinutes != TimeRules.ExtensionMinutes)
+            throw new AppException($"Cada compra de tiempo agrega exactamente {TimeRules.ExtensionMinutes} minutos.");
 
         if (customer.Balance < package.Price)
             throw new AppException(
@@ -199,8 +201,8 @@ public class PrepaidService
         var minutes = req.Minutes <= 0
             ? customer.PrepaidMinutes
             : Math.Min(req.Minutes, customer.PrepaidMinutes);
-        if (minutes <= 0)
-            throw new AppException("Indique cuántos minutos desea usar.");
+        if (minutes < TimeRules.MinimumMinutes)
+            throw new AppException($"El tiempo mínimo de sesión es de {TimeRules.MinimumMinutes} minutos.");
 
         var amount = Math.Round(rate.PricePerHour * minutes / 60m, 2, MidpointRounding.AwayFromZero);
         var now = DateTime.UtcNow;
@@ -242,7 +244,7 @@ public class PrepaidService
 
     /// <summary>
     /// Cierra la sesión prepago del equipo y devuelve al monedero los minutos no usados.
-    /// Los consumos pendientes se cobran al saldo del cliente.
+    /// El tiempo ya se pagó al inicio, así que no se realiza ningún cobro al finalizar.
     /// </summary>
     public async Task<PrepaidFinishResultDto> FinishAsync(int stationId)
     {
@@ -256,25 +258,63 @@ public class PrepaidService
         if (session.CustomerId is not int customerId)
             throw new AppException("La sesión prepago no tiene una cuenta asociada.", 409);
 
+        var refund = await ClosePrepaidAsync(session, "Cierre de sesión prepago");
+        var customer = session.Customer ?? await _db.Customers.FirstAsync(c => c.Id == customerId);
+
+        return new PrepaidFinishResultDto(ToDto(customer), refund);
+    }
+
+    /// <summary>
+    /// Cierra automáticamente la sesión prepago al agotarse el tiempo, sin cobros
+    /// finales, para que el equipo quede disponible para una nueva sesión.
+    /// Devuelve false si la sesión ya terminó o le añadieron tiempo mientras tanto.
+    /// </summary>
+    public async Task<bool> FinishExpiredAsync(int sessionId)
+    {
+        var session = await _db.Sessions.Include(s => s.Station).Include(s => s.Customer)
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.Type == SessionType.Prepaid
+                                      && (s.Status == SessionStatus.Active || s.Status == SessionStatus.Paused));
+        if (session is null) return false;
+
+        var elapsed = SessionCalculator.ElapsedMinutes(session, DateTime.UtcNow);
+        if (SessionCalculator.RemainingMinutes(session, elapsed) > 0) return false;
+
+        await ClosePrepaidAsync(session, "Tiempo prepago agotado");
+        return true;
+    }
+
+    private async Task<int> ClosePrepaidAsync(Session session, string note)
+    {
         var elapsed = SessionCalculator.BilledMinutes(session, DateTime.UtcNow);
         var refund = Math.Max(session.PlannedMinutes - elapsed, 0);
 
-        await _sessions.StopAsync(new StopSessionRequest(
-            session.Id, PaymentMethod.CustomerBalance, ChargeTime: false,
-            "Cierre de sesión prepago"), userId: 0);
+        var request = new StopSessionRequest(session.Id, PaymentMethod.CustomerBalance,
+            ChargeTime: false, note);
 
-        var customer = session.Customer ?? await _db.Customers.FirstAsync(c => c.Id == customerId);
-        if (refund > 0)
+        try
         {
+            await _sessions.StopAsync(request, userId: 0);
+        }
+        catch (AppException)
+        {
+            // Si hay consumos pendientes sin saldo suficiente, el equipo igual debe
+            // quedar libre: el tiempo ya fue pagado al iniciar la sesión.
+            await _sessions.StopAsync(request with { Notes = note + " (sin cobro de consumos)" },
+                userId: 0, chargePending: false);
+        }
+
+        if (refund > 0 && session.CustomerId is int customerId)
+        {
+            var customer = session.Customer ?? await _db.Customers.FirstAsync(c => c.Id == customerId);
             customer.PrepaidMinutes += refund;
             await _db.SaveChangesAsync();
         }
 
         await _realtime.BroadcastEventAsync("SessionEnded",
-            $"{session.Station?.Name ?? "Equipo"}: sesión prepago finalizada (+{refund} min)",
+            $"{session.Station?.Name ?? "Equipo"}: {note}, equipo disponible (+{refund} min)",
             session.Id);
 
-        return new PrepaidFinishResultDto(ToDto(customer), refund);
+        return refund;
     }
 
     public async Task<Customer> AuthenticateAsync(string? username, string? password)

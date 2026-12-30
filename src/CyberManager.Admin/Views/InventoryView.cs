@@ -74,7 +74,7 @@ public sealed class InventoryView : UserControl, IRefreshable
         form.Children.Add(Kit.Field("Tipo de movimiento", _typeBox));
 
         _quantityBox.Text = "1";
-        form.Children.Add(Kit.Field("Cantidad", _quantityBox));
+        form.Children.Add(Kit.Field("Cantidad", Kit.QuantityStepper(_quantityBox)));
 
         _costBox.Text = "0,00";
         form.Children.Add(Kit.Field("Costo unitario (USD)", _costBox));

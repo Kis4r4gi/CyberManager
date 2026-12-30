@@ -41,8 +41,14 @@
                 <TextBox x:Name="UsernameBox" Margin="0,0,0,12" MaxLength="64" />
 
                 <TextBlock Text="Contraseña" Style="{StaticResource Label}" />
-                <PasswordBox x:Name="PasswordBox" Margin="0,0,0,6" MaxLength="128"
-                             KeyDown="Password_KeyDown" />
+                <Grid>
+                    <PasswordBox x:Name="PasswordBox" Margin="0,0,0,6" MaxLength="128"
+                                 KeyDown="Password_KeyDown" />
+                    <TextBox x:Name="PasswordRevealBox" Margin="0,0,0,6" MaxLength="128"
+                             Visibility="Collapsed" TextChanged="PasswordReveal_TextChanged" />
+                </Grid>
+                <CheckBox x:Name="ShowPasswordCheck" Content="Mostrar contraseña"
+                          Checked="ShowPassword_Changed" Unchecked="ShowPassword_Changed" />
 
                 <TextBlock x:Name="ErrorText" Foreground="{StaticResource DangerBrush}"
                            TextWrapping="Wrap" Visibility="Collapsed" Margin="0,6,0,0" />

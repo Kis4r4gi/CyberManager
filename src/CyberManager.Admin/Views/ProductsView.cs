@@ -785,12 +785,13 @@ public sealed class ProductDialog : FormDialog
 
         _price = Add(new TextBox { Text = Money(product?.Price) }, "Precio de venta (USD, IVA incluido)");
         _cost = Add(new TextBox { Text = Money(product?.Cost) }, "Costo (USD)");
-        _stock = Add(new TextBox { Text = (product?.Stock ?? 0).ToString("0.##") }, "Stock actual");
-        _minStock = Add(new TextBox { Text = (product?.MinStock ?? 0).ToString("0.##") }, "Stock mínimo para alerta");
+        _stock = AddStepper(new TextBox { Text = (product?.Stock ?? 0).ToString("0.##") }, "Stock actual");
+        _minStock = AddStepper(new TextBox { Text = (product?.MinStock ?? 0).ToString("0.##") },
+            "Stock mínimo para alerta");
         _unit = Add(new TextBox { Text = product?.Unit ?? "und" }, "Unidad de medida");
         _tax = Add(new TextBox { Text = (product?.TaxRate ?? 16m).ToString("0.##") }, "IVA (%)");
-        _points = Add(new TextBox { Text = (product?.PointsPrice ?? 0).ToString("N0") },
-            "Precio en puntos (0 = no canjeable)");
+        _points = AddStepper(new TextBox { Text = (product?.PointsPrice ?? 0).ToString("N0") },
+            "Precio en puntos (0 = no canjeable)", step: 10m, boxWidth: 60);
         _promo = Add(new TextBox { Text = product?.PromoLabel ?? string.Empty }, "Etiqueta promocional (opcional)");
 
         _service = AddCheck("Es un servicio (no controla inventario)", product?.IsService ?? false);
@@ -839,7 +840,7 @@ public sealed class CategoryDialog : FormDialog
     {
         _name = Add(new TextBox { Text = category?.Name ?? string.Empty }, "Nombre");
         _color = Add(new TextBox { Text = category?.Color ?? "#22D3EE" }, "Color (hexadecimal)");
-        _sort = Add(new TextBox { Text = (category?.SortOrder ?? 0).ToString() }, "Orden");
+        _sort = AddStepper(new TextBox { Text = (category?.SortOrder ?? 0).ToString() }, "Orden", boxWidth: 50);
         _active = AddCheck("Categoría activa", category?.Active ?? true);
     }
 
@@ -870,8 +871,13 @@ public sealed class RateDialog : FormDialog
     {
         _name = Add(new TextBox { Text = rate?.Name ?? string.Empty }, "Nombre");
         _price = Add(new TextBox { Text = (rate?.PricePerHour ?? 1m).ToString("N2", CultureInfo.CurrentCulture) }, "Precio por hora (USD)");
-        _minimum = Add(new TextBox { Text = (rate?.MinimumMinutes ?? 60).ToString() }, "Minutos mínimos");
-        _block = Add(new TextBox { Text = (rate?.BillingBlockMinutes ?? 1).ToString() }, "Bloque de cobro (minutos)");
+        _minimum = AddStepper(new TextBox
+            {
+                Text = Math.Max(rate?.MinimumMinutes ?? TimeRules.MinimumMinutes, TimeRules.MinimumMinutes).ToString()
+            },
+            "Minutos mínimos", step: 30m, minimum: TimeRules.MinimumMinutes);
+        _block = AddStepper(new TextBox { Text = (rate?.BillingBlockMinutes ?? 1).ToString() },
+            "Bloque de cobro (minutos)", minimum: 1m);
         _active = AddCheck("Tarifa activa", rate?.Active ?? true);
     }
 
@@ -882,7 +888,7 @@ public sealed class RateDialog : FormDialog
 
         Result = new SaveRateRequest(_name.Text.Trim(),
             ParseDecimal(_price, "Precio por hora", 0.01m),
-            ParseInt(_minimum, "Minutos mínimos", 1),
+            ParseInt(_minimum, "Minutos mínimos", TimeRules.MinimumMinutes),
             ParseInt(_block, "Bloque de cobro", 1),
             _active.IsChecked == true);
         base.OnAccept();
@@ -892,8 +898,6 @@ public sealed class RateDialog : FormDialog
 public sealed class PackageDialog : FormDialog
 {
     private readonly TextBox _name;
-    private readonly TextBox _minutes;
-    private readonly TextBox _bonus;
     private readonly TextBox _price;
     private readonly CheckBox _active;
 
@@ -902,10 +906,14 @@ public sealed class PackageDialog : FormDialog
     public PackageDialog(TimePackageDto? package = null)
         : base(package is null ? "Nuevo paquete" : "Editar paquete")
     {
-        _name = Add(new TextBox { Text = package?.Name ?? string.Empty }, "Nombre");
-        _minutes = Add(new TextBox { Text = (package?.Minutes ?? 60).ToString() }, "Minutos incluidos");
-        _bonus = Add(new TextBox { Text = (package?.BonusMinutes ?? 0).ToString() }, "Minutos de bono");
-        _price = Add(new TextBox { Text = (package?.Price ?? 1m).ToString("N2", CultureInfo.CurrentCulture) }, "Precio (USD)");
+        _name = Add(new TextBox { Text = package?.Name ?? "30 minutos" }, "Nombre");
+        Add(new TextBox
+        {
+            Text = TimeRules.ExtensionMinutes.ToString(),
+            IsReadOnly = true
+        }, $"Minutos incluidos (bloque único de {TimeRules.ExtensionMinutes} min)");
+        AddNote("Cada vez que el cliente adquiera más tiempo se agregará exactamente esta misma cantidad.");
+        _price = Add(new TextBox { Text = (package?.Price ?? 0.50m).ToString("N2", CultureInfo.CurrentCulture) }, "Precio (USD)");
         _active = AddCheck("Paquete activo", package?.Active ?? true);
     }
 
@@ -915,8 +923,7 @@ public sealed class PackageDialog : FormDialog
             throw new InvalidOperationException("Indique el nombre del paquete.");
 
         Result = new SaveTimePackageRequest(_name.Text.Trim(),
-            ParseInt(_minutes, "Minutos incluidos", 1),
-            ParseInt(_bonus, "Minutos de bono"),
+            TimeRules.ExtensionMinutes, 0,
             ParseDecimal(_price, "Precio", 0.01m),
             _active.IsChecked == true);
         base.OnAccept();
@@ -937,7 +944,7 @@ public sealed class ZoneDialog : FormDialog
     {
         _name = Add(new TextBox { Text = zone?.Name ?? string.Empty }, "Nombre");
         _color = Add(new TextBox { Text = zone?.Color ?? "#3B82F6" }, "Color (hexadecimal)");
-        _sort = Add(new TextBox { Text = (zone?.SortOrder ?? 0).ToString() }, "Orden");
+        _sort = AddStepper(new TextBox { Text = (zone?.SortOrder ?? 0).ToString() }, "Orden", boxWidth: 50);
         _active = AddCheck("Zona activa", zone?.Active ?? true);
     }
 

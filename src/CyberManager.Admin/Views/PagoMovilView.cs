@@ -339,10 +339,10 @@ public sealed class PagoMovilView : UserControl, IRefreshable
         limits.ColumnDefinitions.Add(new ColumnDefinition());
         var tolerance = new StackPanel();
         tolerance.Children.Add(Kit.Label("Diferencia aceptada (Bs)"));
-        tolerance.Children.Add(_tolerance);
+        tolerance.Children.Add(Kit.QuantityStepper(_tolerance, step: 1m, minimum: 0m, boxWidth: 72));
         var window = new StackPanel();
         window.Children.Add(Kit.Label("Minutos hacia atrás para buscar el cobro"));
-        window.Children.Add(_window);
+        window.Children.Add(Kit.QuantityStepper(_window, step: 1m, minimum: 1m, boxWidth: 72));
         Grid.SetColumn(tolerance, 0);
         Grid.SetColumn(window, 2);
         limits.Children.Add(tolerance);
@@ -611,7 +611,8 @@ public sealed class PagoMovilChargeDialog : FormDialog
         _reference = Add(new TextBox(), "Referencia del pago (opcional)");
         _phone = Add(new TextBox(), "Teléfono del pagador (opcional)");
         _bank = Add(new TextBox(), "Banco del pagador (opcional)");
-        _expires = Add(new TextBox { Text = "30" }, "Minutos de vigencia del cobro");
+        _expires = AddStepper(new TextBox { Text = "30" }, "Minutos de vigencia del cobro",
+            step: 5m, minimum: 1m);
         _notes = Add(new TextBox(), "Nota interna (opcional)");
         AddNote("El cobro queda pendiente hasta que llegue el aviso de crédito del banco " +
                 "o hasta que un cajero lo verifique con la referencia.");

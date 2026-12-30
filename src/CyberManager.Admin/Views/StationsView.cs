@@ -1031,7 +1031,7 @@ public sealed class StationDialog : FormDialog
 
         _platform = Add(new TextBox { Text = station?.Platform ?? string.Empty },
             "Plataforma (ej. PlayStation 5, Xbox Series X)");
-        _controllers = Add(new TextBox { Text = (station?.Controllers ?? 0).ToString() },
+        _controllers = AddStepper(new TextBox { Text = (station?.Controllers ?? 0).ToString() },
             "Cantidad de mandos (consolas)");
 
         _kindBox.SelectionChanged += (_, _) => UpdateKindFields(station?.Controllers);
@@ -1049,7 +1049,8 @@ public sealed class StationDialog : FormDialog
         _rateBox = AddCombo("Tarifa por hora", rateOptions);
         SelectOption(_rateBox, rateOptions, station?.RateId);
 
-        _sort = Add(new TextBox { Text = (station?.SortOrder ?? 0).ToString() }, "Orden en el tablero");
+        _sort = AddStepper(new TextBox { Text = (station?.SortOrder ?? 0).ToString() },
+            "Orden en el tablero");
         _notes = Add(new TextBox { Text = station?.Notes ?? string.Empty }, "Notas internas");
         _active = AddCheck("Equipo activo", station?.Active ?? true);
     }

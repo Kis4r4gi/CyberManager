@@ -580,7 +580,7 @@ public sealed class DashboardView : UserControl, IRefreshable
         var border = new Border
         {
             Width = Math.Round(320 * scale),
-            Height = Math.Round(140 * scale),
+            Height = Math.Round(172 * scale),
             Margin = new Thickness(0, 0, 12, 12),
             Padding = new Thickness(Math.Round(12 * scale)),
             CornerRadius = new CornerRadius(10 * scale),
@@ -741,32 +741,67 @@ public sealed class DashboardView : UserControl, IRefreshable
         Grid.SetRow(middle, 1);
         grid.Children.Add(middle);
 
-        // ---------- Pie: acción ----------
+        // ---------- Pie: estado, menú desplegable y botones rápidos en filas separadas ----------
         var footer = new Grid();
+        footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         footer.Children.Add(new TextBlock
         {
-            Text = station.SessionId is null ? "Disponible" : "Sesión en curso",
+            Text = station.SessionId is null ? "Disponible" : "En curso",
             Style = Kit.Style("Muted"),
             FontSize = 9.5 * scale,
-            VerticalAlignment = VerticalAlignment.Bottom,
+            VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap
         });
 
-        var manage = new TextBlock
-        {
-            Text = "Gestionar ›",
-            FontSize = 11 * scale,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = Kit.Brush("MutedBrush"),
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
+        void Choose(string action)
+            => _ = Ui.Run(() => HandleActionAsync(action, station), "No se pudo ejecutar la acción");
+
+        // Resto de acciones en un menú desplegable por categorías, separado de
+        // los botones rápidos para que nada quede sobrepuesto.
+        var systemActions = App.Session.Role != UserRole.Cashier;
+        var manage = Kit.CategoryMenuButton("Gestionar", "GhostButton",
+            StationActionCatalog.MenuGroups(station, systemActions, Choose));
+        manage.FontSize = 10 * scale;
+        manage.Padding = new Thickness(Math.Round(9 * scale), Math.Round(3 * scale),
+                                      Math.Round(9 * scale), Math.Round(3 * scale));
+        manage.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(manage, 1);
         footer.Children.Add(manage);
+
+        var quickActions = StationActionCatalog.Visible(station);
+        var quickRow = new UniformGrid
+        {
+            Columns = quickActions.Count,
+            Margin = new Thickness(0, Math.Round(7 * scale), 0, 0)
+        };
+
+        var lastIndex = quickActions.Count - 1;
+        for (var i = 0; i < quickActions.Count; i++)
+        {
+            var quick = quickActions[i];
+            var button = new Button
+            {
+                Content = quick.Text,
+                Style = Kit.Style(quick.Style),
+                FontSize = 10.5 * scale,
+                Padding = new Thickness(Math.Round(6 * scale), Math.Round(4 * scale),
+                                       Math.Round(6 * scale), Math.Round(4 * scale)),
+                Margin = new Thickness(0, 0, i == lastIndex ? 0 : Math.Round(6 * scale), 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            button.Click += (_, _) => Choose(quick.Action);
+            quickRow.Children.Add(Kit.WithTip(button, quick.Tip));
+        }
+
+        Grid.SetRow(quickRow, 1);
+        Grid.SetColumnSpan(quickRow, 2);
+        footer.Children.Add(quickRow);
 
         Grid.SetRow(footer, 2);
         grid.Children.Add(footer);
@@ -881,6 +916,29 @@ public sealed class DashboardView : UserControl, IRefreshable
                     var session = _sessions.FirstOrDefault(s => s.StationId == station.Id);
                     if (session is null) break;
                     await App.Api.PauseSessionAsync(session.Id, session.Status != SessionStatus.Paused);
+                    break;
+                }
+
+                case "addsale":
+                {
+                    // El punto de venta se abre siempre, haya o no sesión activa o
+                    // cliente asociado. En el ticket se puede elegir un cliente o
+                    // dejar «Cliente ocasional» para una venta genérica.
+                    var session = _sessions.FirstOrDefault(s => s.StationId == station.Id);
+                    CustomerDto? customer = null;
+
+                    if (session?.CustomerId is int customerId)
+                    {
+                        customer = _customers.FirstOrDefault(c => c.Id == customerId);
+                        if (customer is null)
+                        {
+                            var customers = await App.Api.CustomersAsync();
+                            customer = customers.FirstOrDefault(c => c.Id == customerId);
+                        }
+                    }
+
+                    if (Application.Current.MainWindow is MainWindow main)
+                        main.OpenPosForSession(session, customer, returnToStation: true);
                     break;
                 }
 

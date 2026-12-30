@@ -39,6 +39,31 @@ public partial class AdminLoginWindow : Window
         };
     }
 
+    private void ShowPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (ShowPasswordCheck.IsChecked == true)
+        {
+            PasswordRevealBox.Text = PasswordBox.Password;
+            PasswordRevealBox.Visibility = Visibility.Visible;
+            PasswordBox.Visibility = Visibility.Collapsed;
+            PasswordRevealBox.Focus();
+            PasswordRevealBox.CaretIndex = PasswordRevealBox.Text.Length;
+        }
+        else
+        {
+            PasswordBox.Password = PasswordRevealBox.Text;
+            PasswordRevealBox.Visibility = Visibility.Collapsed;
+            PasswordBox.Visibility = Visibility.Visible;
+            PasswordBox.Focus();
+        }
+    }
+
+    private void PasswordReveal_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (PasswordRevealBox.Visibility == Visibility.Visible)
+            PasswordBox.Password = PasswordRevealBox.Text;
+    }
+
     private void Password_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;

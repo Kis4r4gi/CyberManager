@@ -46,7 +46,9 @@ public class StoreService
         var categories = await _db.Categories.AsNoTracking().Where(c => c.Active)
             .OrderBy(c => c.SortOrder)
             .Select(c => new CategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.Active)).ToListAsync();
-        var packageRows = await _db.TimePackages.AsNoTracking().Where(p => p.Active).ToListAsync();
+        var packageRows = await _db.TimePackages.AsNoTracking()
+            .Where(p => p.Active && p.Minutes + p.BonusMinutes == TimeRules.ExtensionMinutes)
+            .ToListAsync();
         var packages = packageRows.OrderBy(p => p.Price).ThenBy(p => p.Minutes)
             .Select(p => new TimePackageDto(p.Id, p.Name, p.Minutes, p.BonusMinutes, p.Price, p.Active))
             .ToList();

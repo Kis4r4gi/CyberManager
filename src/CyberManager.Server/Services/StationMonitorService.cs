@@ -85,6 +85,27 @@ public class StationMonitorService : BackgroundService
             }
             else if (remaining <= 0)
             {
+                // El tiempo prepago ya se cobró al iniciar: al agotarse se cierra la
+                // sesión sin cobros finales y el equipo queda libre para otra sesión.
+                // Se usa un ámbito aparte para no mezclar el DbContext del monitor con
+                // el que cierra la sesión.
+                bool closed = false;
+                try
+                {
+                    using var finishScope = _scopes.CreateScope();
+                    var prepaid = finishScope.ServiceProvider.GetRequiredService<PrepaidService>();
+                    closed = await prepaid.FinishExpiredAsync(s.Id);
+                    _lastWarned.TryRemove(s.Id, out _);
+                }
+                catch (Exception ex)
+                {
+                    _log.LogError(ex, "No se pudo cerrar automáticamente la sesión prepago {SessionId}", s.Id);
+                }
+
+                if (closed) continue;
+
+                // Respaldo: si el cierre automático falló, se avisa y se bloquea el
+                // equipo para que no siga en uso sin sesión activa.
                 if (!_lastWarned.ContainsKey(s.Id) || _lastWarned[s.Id] > 0)
                 {
                     _lastWarned[s.Id] = remaining;

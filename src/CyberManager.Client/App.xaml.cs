@@ -32,7 +32,6 @@ public partial class App : Application
     private DispatcherTimer? _keepAwakeTimer;
     private LockWindow? _lockWindow;
     private SessionBarWindow? _barWindow;
-    private OrderWindow? _orderWindow;
     private InputBlocker? _inputBlocker;
     private bool _forcedLock;
     private bool _hiddenMode;
@@ -566,7 +565,6 @@ public partial class App : Application
         _promos.SetLocked(false);
         SetInputBlocked(false);
 
-        CloseOrder();
 
         if (_barWindow is not null)
         {
@@ -843,7 +841,6 @@ public partial class App : Application
         IsLocked = false;
         _forcedLock = false;
         SetInputBlocked(false);
-        CloseOrder();
         _mediaSwitchTimer.Stop();
         _wallpapers.SetLocked(false);
         _promos.SetLocked(false);
@@ -884,7 +881,6 @@ public partial class App : Application
 
     private void ShowLock(StationClientStateDto? state)
     {
-        CloseOrder();
 
         if (_barWindow is not null)
         {
@@ -946,7 +942,6 @@ public partial class App : Application
         if (_barWindow is null)
         {
             _barWindow = new SessionBarWindow();
-            _barWindow.OrderRequested += OpenOrder;
             _barWindow.RechargeRequested += OnPrepaidRechargeRequested;
             _barWindow.FinishRequested += OnPrepaidFinishRequested;
         }
@@ -1385,26 +1380,6 @@ public partial class App : Application
         }
     }
 
-    private void OpenOrder()
-    {
-        if (_orderWindow is { IsLoaded: true })
-        {
-            _orderWindow.Activate();
-            return;
-        }
-
-        _orderWindow = new OrderWindow { Owner = _barWindow };
-        _orderWindow.Closed += (_, _) => _orderWindow = null;
-        _orderWindow.ShowDialog();
-    }
-
-    private void CloseOrder()
-    {
-        if (_orderWindow is null) return;
-        try { _orderWindow.Close(); } catch { /* ya cerrada */ }
-        _orderWindow = null;
-    }
-
     private void ShowInfo(string message)
     {
         Window? owner = _lockWindow is { IsVisible: true } ? _lockWindow : _barWindow;
@@ -1416,7 +1391,6 @@ public partial class App : Application
 
     private void ShowSystemShutdown(AgentCommandType command)
     {
-        CloseOrder();
         var text = command switch
         {
             AgentCommandType.Restart => "El equipo se está reiniciando...",

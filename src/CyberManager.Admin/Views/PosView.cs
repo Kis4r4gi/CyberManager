@@ -36,10 +36,15 @@ public sealed class PosView : UserControl, IRefreshable
     private readonly TextBlock _receivedLabel = Kit.Label("Monto recibido (Bs)");
     private readonly TextBlock _changeText = Kit.Muted("Cambio: Bs 0,00");
     private readonly Button _payButton;
+    private readonly Border _sessionBanner;
+    private readonly TextBlock _sessionBannerText;
 
     private readonly List<PosLine> _cart = new();
     private List<ProductDto> _products = new();
     private List<CustomerDto> _customers = new();
+    private SessionDto? _sessionContext;
+    private CustomerDto? _sessionCustomer;
+    private readonly bool _returnToStation;
     private decimal _rate;
     private bool _suspendReceivedUpdate;
     private bool _suspendCustomerApply;
@@ -48,9 +53,17 @@ public sealed class PosView : UserControl, IRefreshable
     private bool _scannerAutoAdd = true;
     private Dictionary<string, string> _settings = new();
 
-    public PosView()
+    /// <summary>Se dispara cuando se registra una venta, para volver al origen.</summary>
+    public event Action? SaleCompleted;
+
+    public PosView(SessionDto? session = null, CustomerDto? customer = null, bool returnToStation = false)
     {
+        _sessionContext = session;
+        _sessionCustomer = customer;
+        _returnToStation = returnToStation;
+
         var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
@@ -62,10 +75,36 @@ public sealed class PosView : UserControl, IRefreshable
             "Cobre productos, servicios y tiempo adicional de los clientes.",
             headerRight));
 
+        _sessionBannerText = new TextBlock
+        {
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Kit.Brush("AccentBrush"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var sessionBannerContent = new Grid { Margin = new Thickness(12, 9, 12, 9) };
+        sessionBannerContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        sessionBannerContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        sessionBannerContent.Children.Add(_sessionBannerText);
+        var detachButton = Kit.SmallButton("Salir de la sesión", "GhostButton", ClearSessionContext);
+        Grid.SetColumn(detachButton, 1);
+        sessionBannerContent.Children.Add(detachButton);
+        _sessionBanner = new Border
+        {
+            Background = Kit.Brush("ChipBrush"),
+            BorderBrush = Kit.Brush("AccentBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Margin = new Thickness(0, 0, 0, 10),
+            Visibility = Visibility.Collapsed,
+            Child = sessionBannerContent
+        };
+        Grid.SetRow(_sessionBanner, 1);
+        root.Children.Add(_sessionBanner);
+
         var content = new Grid();
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
-        Grid.SetRow(content, 1);
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(420) });
+        Grid.SetRow(content, 2);
         root.Children.Add(content);
 
         // ================= Catálogo =================
@@ -102,12 +141,9 @@ public sealed class PosView : UserControl, IRefreshable
         content.Children.Add(catalogCard);
 
         // ================= Ticket =================
-        var ticket = new Grid();
-        ticket.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        ticket.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        ticket.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        ticket.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        ticket.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // La factura completa se desplaza como una unidad y la lista de artículos
+        // reserva su propio alto para que siempre se vean varias líneas a la vez.
+        var ticket = new StackPanel();
 
         var ticketHeader = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         ticketHeader.Children.Add(Kit.Heading("Factura", "H2"));
@@ -139,19 +175,26 @@ public sealed class PosView : UserControl, IRefreshable
         _documentTypeBox.DisplayMemberPath = nameof(Option<object>.DisplayText);
         _documentTypeBox.SelectedIndex = 0;
 
-        var customerFields = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-        customerFields.Children.Add(SmallField("Cliente", _customerBox));
+        // Datos del cliente en dos filas compactas para dejar espacio a los
+        // productos agregados al ticket.
+        var customerFields = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
 
-        _customerConfirmation.Margin = new Thickness(0, 4, 0, 4);
-        customerFields.Children.Add(_customerConfirmation);
+        var customerTop = new Grid();
+        customerTop.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        customerTop.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        customerTop.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(118) });
+        var customerField = SmallField("Cliente", _customerBox);
+        Grid.SetColumn(customerField, 0);
+        customerTop.Children.Add(customerField);
+        var typeField = SmallField("Tipo", _documentTypeBox);
+        Grid.SetColumn(typeField, 2);
+        customerTop.Children.Add(typeField);
+        customerFields.Children.Add(customerTop);
 
         var documentRow = new Grid();
-        documentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) });
-        documentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
         documentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var typeField = SmallField("Tipo", _documentTypeBox);
-        Grid.SetColumn(typeField, 0);
-        documentRow.Children.Add(typeField);
+        documentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        documentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         // El prefijo V-/J- es fijo: el cajero escribe solo el número y el documento
         // completo se guarda con el formato que espera la factura.
@@ -166,15 +209,20 @@ public sealed class PosView : UserControl, IRefreshable
         _documentPrefix.IsHitTestVisible = false;
         numberHost.Children.Add(_documentPrefix);
         var numberField = SmallField("Número", numberHost);
-        Grid.SetColumn(numberField, 2);
+        Grid.SetColumn(numberField, 0);
         documentRow.Children.Add(numberField);
-        customerFields.Children.Add(documentRow);
 
         _addCustomerButton = Kit.SmallButton("Agregar cliente nuevo", "SuccessButton", AddCustomerFromDocument);
-        _addCustomerButton.HorizontalAlignment = HorizontalAlignment.Left;
-        _addCustomerButton.Margin = new Thickness(0, 4, 0, 0);
+        _addCustomerButton.VerticalAlignment = VerticalAlignment.Bottom;
+        _addCustomerButton.Margin = new Thickness(0, 0, 0, 2);
         _addCustomerButton.Visibility = Visibility.Collapsed;
-        customerFields.Children.Add(_addCustomerButton);
+        Grid.SetColumn(_addCustomerButton, 2);
+        documentRow.Children.Add(_addCustomerButton);
+        customerFields.Children.Add(documentRow);
+
+        _customerConfirmation.Margin = new Thickness(0, 0, 0, 2);
+        _customerConfirmation.Visibility = Visibility.Collapsed;
+        customerFields.Children.Add(_customerConfirmation);
 
         _customerBox.SelectionChanged += (_, _) =>
         {
@@ -198,7 +246,6 @@ public sealed class PosView : UserControl, IRefreshable
             SearchCustomerByDocument();
             e.Handled = true;
         };
-        Grid.SetRow(customerFields, 1);
         ticket.Children.Add(customerFields);
 
         _emptyCart.Children.Add(new TextBlock
@@ -220,10 +267,19 @@ public sealed class PosView : UserControl, IRefreshable
         cartHost.Children.Add(new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = _cartPanel
         });
-        Grid.SetRow(cartHost, 2);
-        ticket.Children.Add(cartHost);
+        ticket.Children.Add(new Border
+        {
+            MinHeight = 184,
+            MaxHeight = 260,
+            Margin = new Thickness(0, 2, 0, 4),
+            Padding = new Thickness(2),
+            Background = Kit.Brush("SurfaceAltBrush"),
+            CornerRadius = new CornerRadius(8),
+            Child = cartHost
+        });
 
         // Totales
         var totals = new StackPanel { Margin = new Thickness(0, 5, 0, 0) };
@@ -258,8 +314,22 @@ public sealed class PosView : UserControl, IRefreshable
         _changeText.HorizontalAlignment = HorizontalAlignment.Right;
         totals.Children.Add(_changeText);
 
-        Grid.SetRow(totals, 3);
         ticket.Children.Add(totals);
+
+        // Botón principal «Aceptar» siempre a la vista debajo de los productos
+        // agregados y los totales, sin obligar a desplazarse hasta el pago.
+        _payButton = Kit.Button("Aceptar", "SuccessButton", () => _ = PayAsync());
+        _payButton.Padding = new Thickness(12, 10, 12, 10);
+        _payButton.FontSize = 14;
+        _payButton.Margin = new Thickness(0, 8, 0, 0);
+        ticket.Children.Add(_payButton);
+        ticket.Children.Add(new TextBlock
+        {
+            Text = "Forma de pago, comprobante y notas (opcional):",
+            Style = Kit.Style("Muted"),
+            FontSize = 10,
+            Margin = new Thickness(0, 6, 0, 0)
+        });
 
         // Pago
         var payment = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -271,16 +341,7 @@ public sealed class PosView : UserControl, IRefreshable
 
         var methodField = new StackPanel();
         methodField.Children.Add(Kit.Label("Forma de pago"));
-        _methodBox.ItemsSource = new List<Option<PaymentMethod>>
-        {
-            new(PaymentMethod.Cash, "Efectivo Bs"),
-            new(PaymentMethod.CashUsd, "Efectivo USD"),
-            new(PaymentMethod.Card, "Punto de venta"),
-            new(PaymentMethod.Transfer, "Transferencia"),
-            new(PaymentMethod.PagoMovil, "Pago Móvil"),
-            new(PaymentMethod.Biopago, "Biopago"),
-            new(PaymentMethod.CustomerBalance, "Saldo del cliente")
-        };
+        SetPaymentMethods();
         _methodBox.DisplayMemberPath = nameof(Option<object>.DisplayText);
         _methodBox.SelectedIndex = 0;
         _methodBox.SelectionChanged += (_, _) => OnMethodChanged();
@@ -332,16 +393,14 @@ public sealed class PosView : UserControl, IRefreshable
 
         payment.Children.Add(Kit.Field("Notas del ticket", _notesBox));
 
-        _payButton = Kit.Button("Terminar y cobrar", "SuccessButton", () => _ = PayAsync());
-        _payButton.Padding = new Thickness(12, 9, 12, 9);
-        _payButton.FontSize = 14;
-        _payButton.Margin = new Thickness(0, 6, 0, 0);
-        payment.Children.Add(_payButton);
-
-        Grid.SetRow(payment, 4);
         ticket.Children.Add(payment);
 
-        var ticketCard = Kit.Card(ticket, 12);
+        var ticketCard = Kit.Card(new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = ticket
+        }, 12);
         Grid.SetColumn(ticketCard, 1);
         content.Children.Add(ticketCard);
 
@@ -422,22 +481,16 @@ public sealed class PosView : UserControl, IRefreshable
         if (_categoryBox.SelectedIndex < 0) _categoryBox.SelectedIndex = 0;
 
         var previousCustomer = (_customerBox.SelectedItem as Option<int?>)?.Value;
-        var customerOptions = new List<Option<int?>>
-        {
-            new(null, "Cliente ocasional")
-        };
-        customerOptions.AddRange(_customers
-            .OrderBy(c => c.Name)
-            .Select(c => new Option<int?>(c.Id, c.Name)));
+        var options = customerOptions();
 
         // Una actualización en segundo plano no debe borrar los datos escritos
         // manualmente para un cliente ocasional.
         _suspendCustomerApply = true;
         try
         {
-            _customerBox.ItemsSource = customerOptions;
+            _customerBox.ItemsSource = options;
             _customerBox.DisplayMemberPath = nameof(Option<object>.DisplayText);
-            _customerBox.SelectedIndex = Math.Max(0, customerOptions.FindIndex(o => o.Value == previousCustomer));
+            _customerBox.SelectedIndex = Math.Max(0, options.FindIndex(o => o.Value == previousCustomer));
         }
         finally
         {
@@ -448,6 +501,7 @@ public sealed class PosView : UserControl, IRefreshable
         if (currentCustomer != previousCustomer)
             ApplySelectedCustomer();
 
+        ApplySessionContext();
         RenderProducts();
         UpdateTotals();
     }
@@ -584,6 +638,27 @@ public sealed class PosView : UserControl, IRefreshable
         UpdateTotals();
     }
 
+    private void ChangeQuantity(PosLine line, decimal delta)
+    {
+        var next = line.Quantity + delta;
+        if (next <= 0)
+        {
+            RemoveLine(line);
+            return;
+        }
+
+        var max = line.Product.IsService ? 9999 : line.Product.Stock;
+        if (next > max)
+        {
+            Ui.Info($"Solo hay {line.Product.Stock:N0} unidades de {line.Product.Name}.", "Stock insuficiente");
+            return;
+        }
+
+        line.Quantity = Math.Round(next, 2);
+        RenderCart();
+        UpdateTotals();
+    }
+
     private void RenderCart()
     {
         _cartPanel.Children.Clear();
@@ -592,32 +667,49 @@ public sealed class PosView : UserControl, IRefreshable
 
         foreach (var line in _cart.ToList())
         {
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 3) };
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 2) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+            var quantityText = new TextBlock
+            {
+                Text = $"{line.Quantity:0.##}",
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Width = 26,
+                ToolTip = "Cantidad"
+            };
+            var quantity = Kit.QuantityButtons(quantityText,
+                () => ChangeQuantity(line, -1), () => ChangeQuantity(line, 1), buttonSize: 22);
+            Grid.SetColumn(quantity, 0);
+            row.Children.Add(quantity);
+
             row.Children.Add(new TextBlock
             {
-                Text = $"{line.Quantity:0.##} × {line.Product.Name}",
-                FontSize = 13,
+                Text = line.Product.Name,
+                FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = $"{line.Product.Name} · $ {line.Product.Price:N2} c/u",
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
+                Margin = new Thickness(6, 0, 4, 0)
             });
+            Grid.SetColumn(row.Children[^1], 1);
 
             var total = new TextBlock
             {
                 Text = $"$ {line.Total:N2}",
-                FontSize = 13,
+                FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Kit.Brush("AccentBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
+                Margin = new Thickness(0, 0, 4, 0)
             };
-            Grid.SetColumn(total, 1);
+            Grid.SetColumn(total, 2);
             row.Children.Add(total);
 
             var actions = new StackPanel
@@ -627,20 +719,20 @@ public sealed class PosView : UserControl, IRefreshable
             };
 
             var edit = Kit.SmallButton("Editar", "GhostButton", () => EditLine(line));
-            edit.FontSize = 11;
-            edit.Padding = new Thickness(5, 2, 5, 2);
+            edit.FontSize = 10.5;
+            edit.Padding = new Thickness(5, 1, 5, 1);
             edit.Margin = new Thickness(0, 0, 2, 0);
             actions.Children.Add(edit);
 
             var remove = Kit.SmallButton("✕", "IconButton", () => RemoveLine(line));
             remove.Foreground = Kit.Brush("DangerBrush");
-            remove.Width = 22;
-            remove.Height = 22;
+            remove.Width = 20;
+            remove.Height = 20;
             remove.Padding = new Thickness(0);
             remove.ToolTip = $"Eliminar {line.Product.Name} del ticket";
             actions.Children.Add(remove);
 
-            Grid.SetColumn(actions, 2);
+            Grid.SetColumn(actions, 3);
             row.Children.Add(actions);
             _cartPanel.Children.Add(row);
         }
@@ -755,6 +847,7 @@ public sealed class PosView : UserControl, IRefreshable
         {
             _customerConfirmation.Text = $"Cliente confirmado: {customer.Name}";
             _customerConfirmation.Foreground = Kit.Brush("SuccessBrush");
+            _customerConfirmation.Visibility = Visibility.Visible;
             _addCustomerButton.Visibility = Visibility.Collapsed;
             return;
         }
@@ -763,11 +856,13 @@ public sealed class PosView : UserControl, IRefreshable
         {
             _customerConfirmation.Text = "Cliente no registrado. Agréguelo al sistema para continuar.";
             _customerConfirmation.Foreground = Kit.Brush("WarningBrush");
+            _customerConfirmation.Visibility = Visibility.Visible;
             _addCustomerButton.Visibility = Visibility.Visible;
             return;
         }
 
         _customerConfirmation.Text = string.Empty;
+        _customerConfirmation.Visibility = Visibility.Collapsed;
         _addCustomerButton.Visibility = Visibility.Collapsed;
     }
 
@@ -827,6 +922,88 @@ public sealed class PosView : UserControl, IRefreshable
         }, "No se pudo agregar el cliente");
     }
 
+    private List<Option<PaymentMethod>> PaymentMethodOptions()
+    {
+        var options = new List<Option<PaymentMethod>>
+        {
+            new(PaymentMethod.Cash, "Efectivo Bs"),
+            new(PaymentMethod.CashUsd, "Efectivo USD"),
+            new(PaymentMethod.Card, "Punto de venta"),
+            new(PaymentMethod.Transfer, "Transferencia"),
+            new(PaymentMethod.PagoMovil, "Pago Móvil"),
+            new(PaymentMethod.Biopago, "Biopago"),
+            new(PaymentMethod.CustomerBalance, "Saldo del cliente")
+        };
+        if (_sessionContext is not null)
+            options.Add(new(PaymentMethod.Pending, "Cargar a la sesión (cobrar al cerrar)"));
+        else if (_returnToStation)
+            options.Add(new(PaymentMethod.Pending, "Pendiente de cobro (agregar sin cobrar ahora)"));
+        return options;
+    }
+
+    private void SetPaymentMethods()
+    {
+        var previous = (_methodBox.SelectedItem as Option<PaymentMethod>)?.Value;
+        var options = PaymentMethodOptions();
+        _methodBox.ItemsSource = options;
+        var defaultMethod = _sessionContext is not null || _returnToStation
+            ? PaymentMethod.Pending
+            : PaymentMethod.Cash;
+        var index = options.FindIndex(o => o.Value == (previous ?? defaultMethod));
+        _methodBox.SelectedIndex = Math.Max(0, index);
+    }
+
+    /// <summary>Activa el modo «agregar productos» para una sesión abierta del cliente.</summary>
+    private void ApplySessionContext()
+    {
+        if (_sessionContext is null)
+        {
+            _sessionBanner.Visibility = Visibility.Collapsed;
+            SetPaymentMethods();
+            UpdateTotals();
+            return;
+        }
+
+        _sessionBanner.Visibility = Visibility.Visible;
+        var customerName = _sessionCustomer?.Name
+            ?? _customers.FirstOrDefault(c => c.Id == _sessionContext.CustomerId)?.Name;
+        _sessionBannerText.Text = customerName is null
+            ? $"Agregando productos a la sesión de {_sessionContext.StationName} · #{_sessionContext.Id} (elija un cliente o deje «Cliente ocasional»)"
+            : $"Agregando productos a la sesión de {customerName} · {_sessionContext.StationName} · #{_sessionContext.Id}";
+
+        SetPaymentMethods();
+
+        if (_sessionContext.CustomerId is int customerId)
+        {
+            var index = customerOptions().FindIndex(o => o.Value == customerId);
+            if (index >= 0)
+            {
+                _suspendCustomerApply = true;
+                try { _customerBox.SelectedIndex = index; }
+                finally { _suspendCustomerApply = false; }
+                ApplySelectedCustomer();
+            }
+        }
+
+        UpdateTotals();
+    }
+
+    private List<Option<int?>> customerOptions()
+    {
+        var options = new List<Option<int?>> { new(null, "Cliente ocasional") };
+        options.AddRange(_customers.OrderBy(c => c.Name).Select(c => new Option<int?>(c.Id, c.Name)));
+        return options;
+    }
+
+    private void ClearSessionContext()
+    {
+        _sessionContext = null;
+        _sessionCustomer = null;
+        _sessionBanner.Visibility = Visibility.Collapsed;
+        SetPaymentMethods();
+        UpdateTotals();
+    }
+
     private void OnMethodChanged()
     {
         _autoReceived = true;
@@ -847,21 +1024,41 @@ public sealed class PosView : UserControl, IRefreshable
         _totalUsdText.Text = $"$ {GrandTotal:N2}";
         _totalBsText.Text = _rate > 0 ? $"Bs {Math.Round(GrandTotal * _rate, 2):N2}" : "Tasa sin definir";
 
-        _receivedLabel.Text = PaysUsd ? "Monto recibido (USD)" : "Monto recibido (Bs)";
-        if (_autoReceived)
+        var pending = SelectedMethod == PaymentMethod.Pending;
+        _receivedBox.IsEnabled = !pending;
+        _receivedLabel.Text = pending ? "Cobro al cerrar la sesión"
+            : PaysUsd ? "Monto recibido (USD)" : "Monto recibido (Bs)";
+        if (pending)
         {
             _suspendReceivedUpdate = true;
-            _receivedBox.Text = Due.ToString("N2", CultureInfo.CurrentCulture);
+            _receivedBox.Text = string.Empty;
             _suspendReceivedUpdate = false;
+            _changeText.Text = "Se cobrará al cerrar la sesión";
+        }
+        else
+        {
+            if (_autoReceived)
+            {
+                _suspendReceivedUpdate = true;
+                _receivedBox.Text = Due.ToString("N2", CultureInfo.CurrentCulture);
+                _suspendReceivedUpdate = false;
+            }
+
+            var received = ParseMoney(_receivedBox.Text);
+            var change = Math.Max(0, Math.Round(received - Due, 2));
+            _changeText.Text = PaysUsd ? $"Cambio: $ {change:N2}" : $"Cambio: Bs {change:N2}";
         }
 
-        var received = ParseMoney(_receivedBox.Text);
-        var change = Math.Max(0, Math.Round(received - Due, 2));
-        _changeText.Text = PaysUsd ? $"Cambio: $ {change:N2}" : $"Cambio: Bs {change:N2}";
-
+        var action = _sessionContext is not null
+            ? "Aceptar y agregar a la sesión"
+            : _returnToStation
+                ? "Aceptar y volver al equipo"
+                : "Aceptar y cobrar";
         _payButton.Content = _cart.Count == 0
-            ? "Terminar y cobrar"
-            : $"Terminar y cobrar · {Due:N2} {(PaysUsd ? "USD" : "Bs")}";
+            ? action
+            : pending
+                ? $"{action} · $ {GrandTotal:N2}"
+                : $"{action} · {Due:N2} {(PaysUsd ? "USD" : "Bs")}";
         _payButton.IsEnabled = _cart.Count > 0 && _rate > 0;
     }
 
@@ -875,8 +1072,21 @@ public sealed class PosView : UserControl, IRefreshable
             return;
         }
 
+        if (_sessionContext is not null)
+        {
+            var active = await App.Api.ActiveSessionsAsync();
+            if (active.All(s => s.Id != _sessionContext.Id))
+            {
+                Ui.Error("La sesión del cliente ya fue cerrada. Seleccione otra sesión activa o salga del modo sesión.",
+                    "Sesión finalizada");
+                ClearSessionContext();
+                return;
+            }
+        }
+
         var method = SelectedMethod;
-        var customerId = (_customerBox.SelectedItem as Option<int?>)?.Value;
+        var customerId = _sessionContext?.CustomerId
+                         ?? (_customerBox.SelectedItem as Option<int?>)?.Value;
         var customer = _customers.FirstOrDefault(c => c.Id == customerId);
         var customerName = customer?.Name;
         var documentNumber = CurrentDocumentNumber;
@@ -903,8 +1113,13 @@ public sealed class PosView : UserControl, IRefreshable
             l.Product.Id, l.Product.Name, l.Quantity, l.Product.Price, 0, l.Product.TaxRate)).ToList();
 
         var notes = string.IsNullOrWhiteSpace(_notesBox.Text) ? null : _notesBox.Text.Trim();
+        if (_sessionContext is not null)
+            notes = $"Sesión #{_sessionContext.Id} · {_sessionContext.StationName}"
+                    + (notes is null ? string.Empty : $" · {notes}");
+
         var request = new CreateSaleRequest(
-            items, method, received, Discount, customerId, null, null,
+            items, method, received, Discount, customerId,
+            _sessionContext?.StationId, _sessionContext?.Id,
             notes, invoice,
             PaysUsd ? Currency.Usd : Currency.Ves,
             null, documentNumber, customerName, documentType);
@@ -969,6 +1184,7 @@ public sealed class PosView : UserControl, IRefreshable
             RenderCart();
             _searchBox.Focus();
             await RefreshAsync();
+            SaleCompleted?.Invoke();
         }
         catch (Exception ex)
         {
@@ -1046,7 +1262,7 @@ public sealed class EditCartLineDialog : FormDialog
         if (index >= 0) _productBox.SelectedIndex = index;
 
         _quantityBox = new TextBox { Text = quantity.ToString("0.##", CultureInfo.CurrentCulture) };
-        Add(_quantityBox, "Cantidad");
+        Add(Kit.QuantityStepper(_quantityBox), "Cantidad");
     }
 
     protected override void OnAccept()

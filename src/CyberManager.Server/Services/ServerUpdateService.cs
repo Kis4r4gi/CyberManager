@@ -83,6 +83,27 @@ public sealed class ServerUpdateService
     /// Inicia la descarga e instalación en segundo plano. Devuelve de inmediato el
     /// estado inicial; la consola consulta el avance con <see cref="GetStatus"/>.
     /// </summary>
+    public ServerUpdateStatusDto StartManual(string sourceZip)
+    {
+        if (string.IsNullOrWhiteSpace(sourceZip) || !File.Exists(sourceZip))
+            throw new InvalidOperationException("No se encontró el archivo ZIP seleccionado.");
+
+        lock (_gate)
+        {
+            if (_running)
+                throw new InvalidOperationException("Ya hay una actualización del servidor en curso.");
+
+            _running = true;
+            _version = null;
+            _status = new ServerUpdateStatusDto(
+                StateExtracting, 1, "Validando el paquete ZIP seleccionado...", null, null,
+                DateTime.UtcNow);
+        }
+
+        _ = Task.Run(() => RunManualAsync(sourceZip));
+        return GetStatus();
+    }
+
     public ServerUpdateStatusDto Start(string version)
     {
         var normalized = UpdateService.ParseVersion(version)?.ToString(3)
@@ -102,6 +123,70 @@ public sealed class ServerUpdateService
 
         _ = Task.Run(() => RunAsync(normalized));
         return GetStatus();
+    }
+
+    private void RunManualAsync(string sourceZip)
+    {
+        string? zipPath = null;
+        string? stageDir = null;
+
+        try
+        {
+            Directory.CreateDirectory(_root);
+
+            if (!File.Exists(Path.Combine(_appDir, "Server", "CyberManager.Server.exe")) ||
+                !Directory.Exists(Path.Combine(_appDir, "scripts")))
+                throw new InvalidOperationException(
+                    "Esta instalación no tiene la estructura esperada (carpetas Server y scripts).");
+
+            var safeZipName = "manual-" + SafeName(Path.GetFileNameWithoutExtension(sourceZip)) + ".zip";
+            zipPath = Path.Combine(_root, safeZipName);
+            File.Copy(sourceZip, zipPath, overwrite: true);
+
+            stageDir = Path.Combine(_root, "manual-stage-" + Guid.NewGuid().ToString("N"));
+            if (Directory.Exists(stageDir)) Directory.Delete(stageDir, recursive: true);
+
+            Report(StateVerifying, 15, "Verificando el archivo ZIP seleccionado...");
+            ZipFile.ExtractToDirectory(zipPath, stageDir, overwriteFiles: true);
+
+            var packageInfo = ReadPackageInfo(stageDir);
+            if (packageInfo is null)
+                throw new InvalidDataException("El paquete no contiene update.json válido.");
+
+            var normalized = UpdateService.ParseVersion(packageInfo.Version)?.ToString(3)
+                             ?? throw new InvalidDataException("update.json contiene una versión inválida.");
+
+            var stagedServer = Path.Combine(stageDir, "Server", "CyberManager.Server.exe");
+            var stagedScript = Path.Combine(stageDir, "Scripts", "actualizar-servidor.ps1");
+            if (!File.Exists(stagedServer) || !File.Exists(stagedScript))
+                throw new InvalidDataException(
+                    "El paquete no contiene Server/CyberManager.Server.exe o Scripts/actualizar-servidor.ps1.");
+
+            lock (_gate)
+            {
+                _version = normalized;
+                _status = new ServerUpdateStatusDto(
+                    StateExtracting, 97, "El paquete válido está listo para instalar.", normalized,
+                    null, DateTime.UtcNow);
+            }
+
+            Report(StateRestarting, 100, "El servidor se reiniciará con la versión " + normalized + "...");
+            var port = _configuration.GetValue<int?>("Server:Port") ?? 5080;
+            LaunchUpdater(stagedScript, stageDir, zipPath, normalized, port);
+
+            _log.LogInformation("Actualización manual {Version} preparada desde {Zip}", normalized, sourceZip);
+
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                _lifetime.StopApplication();
+            });
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "No se pudo preparar una actualización manual");
+            Fail(ex.Message);
+        }
     }
 
     private async Task RunAsync(string version)

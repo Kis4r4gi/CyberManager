@@ -73,6 +73,8 @@ public static class CatalogEndpoints
         g.MapPost("/", async (SaveRateRequest req, AppDbContext db) =>
         {
             if (req.PricePerHour <= 0) throw new AppException("El precio por hora debe ser mayor que cero.");
+            if (req.MinimumMinutes < TimeRules.MinimumMinutes)
+                throw new AppException($"Los minutos mínimos deben ser al menos {TimeRules.MinimumMinutes}.");
             var r = new Rate
             {
                 Name = req.Name, PricePerHour = req.PricePerHour, MinimumMinutes = req.MinimumMinutes,
@@ -85,6 +87,8 @@ public static class CatalogEndpoints
 
         g.MapPut("/{id:int}", async (int id, SaveRateRequest req, AppDbContext db) =>
         {
+            if (req.MinimumMinutes < TimeRules.MinimumMinutes)
+                throw new AppException($"Los minutos mínimos deben ser al menos {TimeRules.MinimumMinutes}.");
             var r = await db.Rates.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppException.NotFound("Tarifa");
             r.Name = req.Name; r.PricePerHour = req.PricePerHour; r.MinimumMinutes = req.MinimumMinutes;
             r.BillingBlockMinutes = req.BillingBlockMinutes; r.Active = req.Active;
@@ -118,6 +122,8 @@ public static class CatalogEndpoints
 
         g.MapPost("/", async (SaveTimePackageRequest req, AppDbContext db) =>
         {
+            if (req.Minutes + req.BonusMinutes != TimeRules.ExtensionMinutes)
+                throw new AppException($"Cada paquete debe agregar exactamente {TimeRules.ExtensionMinutes} minutos.");
             var p = new TimePackage
             {
                 Name = req.Name, Minutes = req.Minutes, BonusMinutes = req.BonusMinutes,
@@ -130,6 +136,8 @@ public static class CatalogEndpoints
 
         g.MapPut("/{id:int}", async (int id, SaveTimePackageRequest req, AppDbContext db) =>
         {
+            if (req.Minutes + req.BonusMinutes != TimeRules.ExtensionMinutes)
+                throw new AppException($"Cada paquete debe agregar exactamente {TimeRules.ExtensionMinutes} minutos.");
             var p = await db.TimePackages.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppException.NotFound("Paquete");
             p.Name = req.Name; p.Minutes = req.Minutes; p.BonusMinutes = req.BonusMinutes;
             p.Price = req.Price; p.Active = req.Active;

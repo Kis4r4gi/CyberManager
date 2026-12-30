@@ -66,8 +66,8 @@ if ($Servidor -or $todo) {
 
     # Detiene el servidor, el lanzador y la consola iniciados desde esta carpeta.
     $root = Split-Path -Parent $PSScriptRoot
-    $serverExe = Join-Path $root "Server\CyberManager.Server.exe"
-    $launcherExe = Join-Path $root "Server\CyberManager.exe"
+    $serverExe = Join-Path $root "CyberManager.Server.exe"
+    $launcherExe = Join-Path $root "CyberManager.exe"
     $adminExe = Join-Path $root "Admin\CyberManager.Admin.exe"
 
     Get-CimInstance Win32_Process |

@@ -9,8 +9,9 @@
 
     1. Detiene el servidor y, si existe, la tarea programada CyberManagerServer.
     2. Guarda un respaldo de los binarios y portales actuales.
-    3. Reemplaza los binarios y los scripts, conservando la base de datos,
-       appsettings.json, Logs, keys, Assets y los respaldos del negocio.
+    3. Reemplaza los binarios del servidor, la consola de administración y los
+       scripts, conservando la base de datos, appsettings.json, Logs, keys,
+       Assets y los respaldos del negocio.
     4. Inicia de nuevo la tarea programada o el ejecutable del servidor.
     5. Si algo falla, restaura el respaldo y vuelve a iniciar la version anterior.
 
@@ -21,7 +22,7 @@
     Carpeta raiz de la instalacion (por ejemplo C:\CyberManager\Servidor).
 
 .PARAMETER StageDir
-    Carpeta donde el servidor extrajo el paquete. Debe contener Server\ y Scripts\.
+    Carpeta donde el servidor extrajo el paquete. Debe contener Server\, Admin\ y Scripts\.
 
 .PARAMETER ZipPath
     Paquete descargado. Se elimina despues de una actualizacion correcta.
@@ -57,8 +58,18 @@ $ErrorActionPreference = 'Stop'
 
 $AppDir = [System.IO.Path]::GetFullPath($AppDir)
 $StageDir = [System.IO.Path]::GetFullPath($StageDir)
-$serverDir = Join-Path $AppDir 'Server'
+# Instalación unificada: el servidor vive en la raíz de AppDir (sin subcarpeta Server).
+# Compatibilidad: si existe el layout antiguo (AppDir\Server\CyberManager.Server.exe) y
+# no existe el ejecutable en la raíz, se usa el layout antiguo.
+$legacyServerDir = Join-Path $AppDir 'Server'
+$rootExe = Join-Path $AppDir 'CyberManager.Server.exe'
+if ((Test-Path -LiteralPath (Join-Path $legacyServerDir 'CyberManager.Server.exe')) -and -not (Test-Path -LiteralPath $rootExe)) {
+    $serverDir = $legacyServerDir
+} else {
+    $serverDir = $AppDir
+}
 $scriptsDir = Join-Path $AppDir 'scripts'
+$adminDir = Join-Path $AppDir 'Admin'
 $serverExe = Join-Path $serverDir 'CyberManager.Server.exe'
 $taskName = 'CyberManagerServer'
 $updateRoot = Join-Path $env:ProgramData 'CyberManager\Updates'
@@ -94,7 +105,7 @@ function Write-Result([string]$State, [string]$Message) {
 }
 
 function Get-AppProcesses {
-    foreach ($name in @('CyberManager.Server', 'CyberManager')) {
+    foreach ($name in @('CyberManager.Server', 'CyberManager', 'CyberManager.Admin')) {
         Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object {
             try {
                 $_.Path -and
@@ -108,24 +119,46 @@ function Get-AppProcesses {
 }
 
 function Stop-AppProcesses([int]$TimeoutSeconds) {
-    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    Write-Log 'Deteniendo todas las instancias de CyberManager.Server.exe y CyberManager.Admin.exe...'
 
+    # Primero mata por imagen: es la garantía principal, incluso si el proceso fue
+    # iniciado desde una ruta temporal o no está registrado como tarea/servicio.
+    foreach ($image in @('CyberManager.Server.exe', 'CyberManager.Admin.exe', 'CyberManager.exe')) {
+        try {
+            & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /F /IM $image /T 2>$null
+            if ($LASTEXITCODE -gt 1) {
+                Write-Log "taskkill /IM $image devolvió código $LASTEXITCODE."
+            }
+        }
+        catch {
+            Write-Log "No se pudo ejecutar taskkill /IM $image`: $($_.Exception.Message)"
+        }
+    }
+
+    # También mata por PID cualquier proceso que siga ocupando el puerto configurado.
+    try {
+        foreach ($pid in @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+                    Select-Object -ExpandProperty OwningProcess -Unique)) {
+            if ($pid) {
+                Write-Log "Deteniendo PID $pid que ocupa el puerto $Port..."
+                & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /F /PID $pid /T 2>$null
+            }
+        }
+    }
+    catch {
+        Write-Log "No se pudo detener por puerto: $($_.Exception.Message)"
+    }
+
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        if (-not (Get-AppProcesses)) { return }
+        $serverRunning = Get-Process -Name 'CyberManager.Server' -ErrorAction SilentlyContinue
+        $adminRunning = Get-Process -Name 'CyberManager.Admin' -ErrorAction SilentlyContinue
+        $portOwner = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+        if (-not $serverRunning -and -not $adminRunning -and -not $portOwner) { break }
         Start-Sleep -Milliseconds 500
     }
 
-    foreach ($process in @(Get-AppProcesses)) {
-        Write-Log "El proceso $($process.ProcessName) ($($process.Id)) sigue activo; se detiene por la fuerza."
-        try {
-            Stop-Process -Id $process.Id -Force -ErrorAction Stop
-        }
-        catch {
-            Write-Log "No se pudo detener el proceso $($process.Id): $($_.Exception.Message)"
-        }
-    }
-
-    Start-Sleep -Seconds 1
+    Start-Sleep -Seconds 2
 }
 
 function Invoke-Robocopy {
@@ -159,9 +192,10 @@ function Invoke-Robocopy {
 function Remove-ServerBinaries {
     Get-ChildItem -LiteralPath $serverDir -File -Force -ErrorAction SilentlyContinue |
         Where-Object {
-            $_.Extension -in @('.dll', '.exe', '.pdb') -or
+            ($_.Extension -in @('.dll', '.exe', '.pdb') -or
             $_.Name -like '*.deps.json' -or
-            $_.Name -like '*.runtimeconfig.json'
+            $_.Name -like '*.runtimeconfig.json') -and
+            $_.Name -notlike 'unins000*'
         } |
         Remove-Item -Force -ErrorAction SilentlyContinue
 
@@ -169,6 +203,28 @@ function Remove-ServerBinaries {
     if (Test-Path -LiteralPath $runtimes) {
         Remove-Item -LiteralPath $runtimes -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+function Backup-AdminBinaries {
+    if (-not (Test-Path -LiteralPath $adminDir)) { return }
+
+    # Se respaldan solo los binarios propios de la consola para poder revertir
+    # la versión si falla la actualización, sin duplicar todo el runtime de WPF.
+    $adminBackup = Join-Path $backupRoot 'Admin'
+    New-Item -ItemType Directory -Force -Path $adminBackup | Out-Null
+    Get-ChildItem -LiteralPath $adminDir -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'CyberManager.*' -or $_.Name -like 'unins000*' } |
+        ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $adminBackup $_.Name) -Force
+        }
+}
+
+function Restore-AdminBinaries {
+    $adminBackup = Join-Path $backupRoot 'Admin'
+    if (-not (Test-Path -LiteralPath $adminBackup)) { return }
+
+    New-Item -ItemType Directory -Force -Path $adminDir | Out-Null
+    Copy-Item -Path (Join-Path $adminBackup '*') -Destination $adminDir -Force
 }
 
 function Get-ScheduledTaskCommand {
@@ -204,14 +260,10 @@ function Start-Server {
     $taskMatches = $taskCommand -and
         $taskCommand.Equals($serverExe, [System.StringComparison]::OrdinalIgnoreCase)
 
-    if ($taskMatches) {
-        Write-Log "Iniciando la tarea programada $taskName..."
-        & (Join-Path $env:SystemRoot 'System32\schtasks.exe') /Run /TN $taskName | Out-Null
-    }
-    else {
-        Write-Log "Iniciando el servidor directamente: $serverExe"
-        Start-Process -FilePath $serverExe -WorkingDirectory $serverDir -WindowStyle Hidden | Out-Null
-    }
+    # El inicio directo es deliberado: evita que una tarea vieja abra otra copia
+    # desde una carpeta temporal o conserve el ejecutable anterior.
+    Write-Log "Iniciando el servidor directamente desde la carpeta real: $serverExe"
+    Start-Process -FilePath $serverExe -WorkingDirectory $serverDir -WindowStyle Hidden | Out-Null
 
     for ($i = 0; $i -lt 60; $i++) {
         if (Test-ServerHealth) {
@@ -219,19 +271,6 @@ function Start-Server {
             return $true
         }
         Start-Sleep -Seconds 1
-    }
-
-    # Si la tarea no arranco, se intenta el ejecutable directamente una vez mas.
-    if ($taskMatches) {
-        Write-Log 'La tarea no respondio; se inicia el ejecutable directamente.'
-        Start-Process -FilePath $serverExe -WorkingDirectory $serverDir -WindowStyle Hidden | Out-Null
-        for ($i = 0; $i -lt 60; $i++) {
-            if (Test-ServerHealth) {
-                Write-Log 'El servidor responde en /api/health.'
-                return $true
-            }
-            Start-Sleep -Seconds 1
-        }
     }
 
     return $false
@@ -265,8 +304,8 @@ try {
 
     Write-Log 'Deteniendo el servidor...'
     $taskCommand = Get-ScheduledTaskCommand
-    if ($taskCommand -and $taskCommand.Equals($serverExe, [System.StringComparison]::OrdinalIgnoreCase)) {
-        Write-Log "Deteniendo la tarea programada $taskName..."
+    if ($taskCommand) {
+        Write-Log "Deteniendo la tarea programada $taskName (comando: $taskCommand)..."
         & (Join-Path $env:SystemRoot 'System32\schtasks.exe') /End /TN $taskName | Out-Null
     }
     Stop-AppProcesses 90
@@ -278,10 +317,17 @@ try {
             (Join-Path $serverDir 'respaldos'),
             (Join-Path $serverDir 'Backups'),
             (Join-Path $serverDir 'keys'),
-            (Join-Path $serverDir 'Assets')
+            (Join-Path $serverDir 'Assets'),
+            (Join-Path $serverDir 'Admin'),
+            (Join-Path $serverDir 'vnc'),
+            (Join-Path $serverDir 'scripts'),
+            '_server-pre-*',
+            '_root-db-backup-*',
+            $backupRoot
         ) `
         -ExcludeFiles @('*.db', '*.db-shm', '*.db-wal')
     $backupCreated = $true
+    Backup-AdminBinaries
 
     Write-Log 'Eliminando los binarios anteriores...'
     Remove-ServerBinaries
@@ -297,6 +343,45 @@ try {
 
     if (Test-Path -LiteralPath $serverExe) {
         Copy-Item -LiteralPath $serverExe -Destination (Join-Path $serverDir 'CyberManager.exe') -Force
+    }
+
+    $stagedAdmin = Join-Path $StageDir 'Admin'
+    if (Test-Path -LiteralPath (Join-Path $stagedAdmin 'CyberManager.Admin.exe')) {
+        Write-Log 'Actualizando la consola de administración...'
+        Invoke-Robocopy -Source $stagedAdmin -Destination $adminDir
+    }
+
+    # Sincroniza el canal de actualización del cliente con la versión instalada.
+    # Esto evita que un manifiesto antiguo (por ejemplo 1.7.7) siga publicándose
+    # después de reemplazar los binarios del servidor.
+    $clientUpdateDir = Join-Path $serverDir 'ClientUpdate'
+    $stagedClientUpdate = Join-Path $StageDir 'Server\ClientUpdate'
+    if (Test-Path -LiteralPath $stagedClientUpdate) {
+        Write-Log 'Sincronizando el paquete de cliente del nuevo servidor...'
+        Invoke-Robocopy -Source $stagedClientUpdate -Destination $clientUpdateDir
+
+        $clientZip = Join-Path $clientUpdateDir 'client.zip'
+        $agentZip = Join-Path $clientUpdateDir 'agent.zip'
+        $manifestFile = Join-Path $clientUpdateDir 'manifest.json'
+        if (Test-Path -LiteralPath $clientZip) {
+            $manifest = [ordered]@{
+                version = $Version
+                fileName = 'client.zip'
+                size = (Get-Item -LiteralPath $clientZip).Length
+                sha256 = (Get-FileHash -LiteralPath $clientZip -Algorithm SHA256).Hash.ToLowerInvariant()
+                publishedUtc = (Get-Date).ToUniversalTime().ToString('o')
+            }
+
+            if (Test-Path -LiteralPath $agentZip) {
+                $manifest.agentVersion = $Version
+                $manifest.agentFileName = 'agent.zip'
+                $manifest.agentSize = (Get-Item -LiteralPath $agentZip).Length
+                $manifest.agentSha256 = (Get-FileHash -LiteralPath $agentZip -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+
+            $manifest | ConvertTo-Json -Depth 4 |
+                Set-Content -LiteralPath $manifestFile -Encoding UTF8
+        }
     }
 
     if ($SkipStart) {
@@ -334,8 +419,11 @@ catch {
             }
 
             Invoke-Robocopy -Source $backupRoot -Destination $serverDir
+            Restore-AdminBinaries
             Copy-Item -LiteralPath $serverExe `
                 -Destination (Join-Path $serverDir 'CyberManager.exe') -Force
+            Copy-Item -LiteralPath $serverExe `
+                -Destination (Join-Path $AppDir 'CyberManager.exe') -Force
             Write-Log 'Archivos anteriores restaurados.'
         }
         catch {

@@ -3,12 +3,12 @@
     Publica CyberManager y genera los instaladores de servidor y estación.
 
 .DESCRIPTION
-    Crea distribuciones autocontenidas para Windows x64 y x86 (no requieren .NET instalado
+    Crea distribuciones autocontenidas para Windows x64 (no requieren .NET instalado
     en el equipo destino), copia los scripts de configuración y compila dos instaladores con
-    Inno Setup 6: CyberManager-Servidor y CyberManager-Estacion. Cada instalador incluye los
-    payloads de dist\x64 y dist\x86 y elige automáticamente el adecuado en tiempo de
-    instalación, por lo que se mantiene la separación entre servidor y estación. Al terminar,
-    conserva solo las dos versiones más recientes en artifacts (limpiar-artifacts.ps1).
+    Inno Setup 6: CyberManager-Servidor y CyberManager-Estacion. Ambos instaladores usan
+    únicamente el payload de dist\x64 y mantienen la separación entre servidor y estación.
+    Al terminar, conserva solo las dos versiones más recientes en artifacts
+    (limpiar-artifacts.ps1).
 
 .PARAMETER Version
     Versión explícita (por ejemplo 1.1.1). Si se omite, la versión menor se incrementa
@@ -18,9 +18,7 @@
     Usa la versión actual de version.props sin incrementarla.
 
 .PARAMETER Architecture
-    Payloads a publicar: all (x64 y x86, valor por defecto), x64 o x86. Los instaladores
-    Los instaladores requieren ambas arquitecturas; use x64 o x86 junto con -SkipInstaller
-    para publicaciones de diagnóstico.
+    Solo se publica x64 (valor por defecto y única opción admitida).
 
 .PARAMETER Configuration
     Configuración de compilación. Por defecto Release.
@@ -52,14 +50,14 @@
     .\scripts\build-installer.ps1 -Version 1.2.0
 
 .EXAMPLE
-    .\scripts\build-installer.ps1 -Architecture x86 -SkipInstaller
+    .\scripts\build-installer.ps1 -SkipPublish
 #>
 [CmdletBinding()]
 param(
     [string]$Version,
     [switch]$NoBump,
-    [ValidateSet("x64", "x86", "all")]
-    [string]$Architecture = "all",
+    [ValidateSet("x64")]
+    [string]$Architecture = "x64",
     [string]$Configuration = "Release",
     [switch]$SkipPublish,
     [switch]$SkipInstaller,
@@ -182,10 +180,12 @@ function New-ServerUpdatePackage([string]$DistArch, [string]$Version, [string]$A
 {
     <#
         Genera el paquete que el servidor descarga desde GitHub para actualizarse
-        sin reinstalar. Contiene solo el servidor y los scripts; la base, la
-        configuracion, los respaldos y los medios del negocio no viajan en el ZIP.
-        appsettings.json se renombra a appsettings.nuevo.json para no pisar la
-        configuracion instalada (clave JWT, cadena de conexion, etc.).
+        sin reinstalar. Contiene el servidor, la consola de administracion (para
+        que la version mostrada en la esquina superior izquierda coincida con el
+        servidor) y los scripts; la base, la configuracion, los respaldos y los
+        medios del negocio no viajan en el ZIP. appsettings.json se renombra a
+        appsettings.nuevo.json para no pisar la configuracion instalada (clave
+        JWT, cadena de conexion, etc.).
     #>
     $serverSource = Join-Path $DistArch "Server"
     if (-not (Test-Path $serverSource)) {
@@ -207,6 +207,14 @@ function New-ServerUpdatePackage([string]$DistArch, [string]$Version, [string]$A
     if (Test-Path $appsettings) {
         Move-Item -Path $appsettings -Destination (Join-Path $stageServer "appsettings.nuevo.json") -Force
     }
+
+    $stageAdmin = Join-Path $stage "Admin"
+    $adminSource = Join-Path $DistArch "Admin"
+    if (-not (Test-Path $adminSource)) {
+        throw "No existe $adminSource. Publique primero la consola de administración."
+    }
+    New-Item -ItemType Directory -Force -Path $stageAdmin | Out-Null
+    Copy-Item -Path (Join-Path $adminSource "*") -Destination $stageAdmin -Recurse -Force
 
     $stageScripts = Join-Path $stage "Scripts"
     New-Item -ItemType Directory -Force -Path $stageScripts | Out-Null
@@ -321,11 +329,7 @@ elseif (-not $NoBump) {
     Write-Host "==> Versión de compilación: $Version" -ForegroundColor Cyan
 }
 
-$architectures = if ($Architecture -eq "all") { @("x64", "x86") } else { @($Architecture) }
-
-if (-not $SkipInstaller -and $architectures.Count -lt 2) {
-    throw "Los instaladores incluyen x64 y x86. Use -Architecture all o agregue -SkipInstaller para publicar una sola arquitectura."
-}
+$architectures = @("x64")
 
 $installers = @(
     @{ Iss = Join-Path $installerDir "CyberManager.Servidor.iss"; Name = "Servidor"; Display = "Servidor" },
@@ -493,9 +497,9 @@ else {
         New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
     }
 
-    foreach ($arch in @("x64", "x86")) {
+    foreach ($arch in @("x64")) {
         if (-not (Test-Path (Join-Path $distRoot $arch))) {
-            throw "No existe dist\$arch. Los instaladores requieren ambos payloads; ejecute el script con -Architecture all."
+            throw "No existe dist\$arch. Ejecute el script sin -SkipPublish para publicar el payload x64."
         }
 
         if (-not (Test-Path (Join-Path $distRoot "$arch\Uninstaller"))) {
@@ -508,7 +512,7 @@ else {
         Where-Object { $_.Name -match '^CyberManager-(Servidor|Estacion)-.+-x(64|86)\.exe$' } |
         Remove-Item -Force -ErrorAction SilentlyContinue
 
-    Write-Step "Generando los instaladores (x64 + x86) con Inno Setup..."
+    Write-Step "Generando los instaladores (solo x64) con Inno Setup..."
     $generated = @()
 
     foreach ($installer in $installers) {

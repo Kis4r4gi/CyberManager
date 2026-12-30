@@ -67,8 +67,8 @@ public class SessionService
         var ratePerHour = req.CustomRatePerHour ?? rate.PricePerHour;
         if (ratePerHour <= 0) throw new AppException("La tarifa debe ser mayor que cero.");
 
-        if (req.Type == SessionType.Prepaid && req.PlannedMinutes <= 0)
-            throw new AppException("Indique los minutos a prepagar.");
+        if (req.Type == SessionType.Prepaid && req.PlannedMinutes < TimeRules.MinimumMinutes)
+            throw new AppException($"El tiempo mínimo a prepagar es de {TimeRules.MinimumMinutes} minutos.");
 
         var upfront = req.Type == SessionType.Prepaid
             ? req.UpfrontAmount ?? Math.Round(ratePerHour * req.PlannedMinutes / 60m, 2, MidpointRounding.AwayFromZero)
@@ -133,7 +133,11 @@ public class SessionService
         return Mappers.ToDto(session, 0m, DateTime.UtcNow);
     }
 
-    public async Task<SessionDto> StopAsync(StopSessionRequest req, int userId)
+    /// <param name="chargePending">
+    /// Permite cerrar una sesión prepago vencida sin bloquear el equipo aunque el
+    /// cliente no tenga saldo para los consumos pendientes.
+    /// </param>
+    public async Task<SessionDto> StopAsync(StopSessionRequest req, int userId, bool chargePending = true)
     {
         var session = await _db.Sessions.Include(s => s.Station).Include(s => s.Customer)
             .FirstOrDefaultAsync(s => s.Id == req.SessionId)
@@ -159,18 +163,10 @@ public class SessionService
                 session.AmountCharged = timeAmount;
             }
         }
-        else if (session.Type == SessionType.Prepaid && elapsed > session.PlannedMinutes)
-        {
-            var extraMinutes = elapsed - session.PlannedMinutes;
-            var extra = Math.Round(session.RatePerHour * extraMinutes / 60m, 2, MidpointRounding.AwayFromZero);
-            if (req.ChargeTime)
-            {
-                toCharge += extra;
-                session.AmountCharged = Math.Round(session.AmountCharged + extra, 2);
-            }
-        }
 
-        toCharge += pending;
+        // En prepago el tiempo se paga al iniciar la sesión: nunca se cobra un
+        // extra al cerrar, aunque se haya excedido el tiempo contratado.
+        if (chargePending) toCharge += pending;
         toCharge = Math.Round(toCharge, 2, MidpointRounding.AwayFromZero);
 
         await using var tx = await _db.Database.BeginTransactionAsync();
@@ -250,7 +246,8 @@ public class SessionService
             ?? throw AppException.NotFound("Sesión");
         if (session.Status is SessionStatus.Closed or SessionStatus.Cancelled)
             throw new AppException("La sesión está cerrada.");
-        if (req.ExtraMinutes <= 0) throw new AppException("Los minutos deben ser mayores que cero.");
+        if (req.ExtraMinutes != TimeRules.ExtensionMinutes)
+            throw new AppException($"Cada ampliación agrega exactamente {TimeRules.ExtensionMinutes} minutos.");
 
         var station = session.Station ?? await _db.Stations.FirstAsync(s => s.Id == session.StationId);
         var amount = Math.Round(session.RatePerHour * req.ExtraMinutes / 60m, 2, MidpointRounding.AwayFromZero);

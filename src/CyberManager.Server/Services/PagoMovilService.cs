@@ -140,7 +140,7 @@ public class PagoMovilService
 
         var dto = await GetChargeAsync(charge.Id);
         await _realtime.PagoMovilChangedAsync(dto,
-            $"Cobro {dto.Number}: {StatusText(dto.Status)}");
+            $"Cobro {dto.Number}: {StatusText(dto.Status)} · Bs {dto.AmountVes:N2} · ref {dto.Reference ?? "sin referencia"}");
         return dto;
     }
 
@@ -336,8 +336,8 @@ public class PagoMovilService
         await _realtime.PagoMovilChangedAsync(
             charge is null ? paymentDto : await GetChargeAsync(charge.Id),
             charge is null
-                ? $"Crédito {reference} sin cobro asociado"
-                : $"Pago Móvil verificado: {charge.Number}");
+                ? $"Pago Móvil capturado · ref {reference} · Bs {payment.AmountVes:N2} (sin cobro asociado)"
+                : $"Pago Móvil verificado · {charge.Number} · ref {reference} · Bs {payment.AmountVes:N2}");
 
         return new PagoMovilIngestResult(true, false, payment.Id, charge is not null, charge?.Id,
             charge is null

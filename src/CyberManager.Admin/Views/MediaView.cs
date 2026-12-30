@@ -104,7 +104,9 @@ public sealed class MediaView : UserControl, IRefreshable
         };
 
         var fields = Kit.HStack(18,
-            Kit.Field("Segundos entre imágenes", _secondsBox),
+            Kit.Field("Segundos entre imágenes", Kit.QuantityStepper(_secondsBox, step: 5m,
+                minimum: WallpaperSettings.MinRotationSeconds,
+                maximum: WallpaperSettings.MaxRotationSeconds, boxWidth: 70)),
             Kit.Field("Orden", _orderCombo),
             Kit.Field("Transición", _transitionCombo),
             Kit.Button("Guardar y aplicar", "PrimaryButton", ApplySettings));

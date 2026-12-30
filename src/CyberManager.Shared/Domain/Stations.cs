@@ -17,7 +17,7 @@ public class Rate
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public decimal PricePerHour { get; set; }
-    public int MinimumMinutes { get; set; } = 1;
+    public int MinimumMinutes { get; set; } = TimeRules.MinimumMinutes;
     /// <summary>Fracción de cobro en minutos (0 = cobro por minuto exacto).</summary>
     public int BillingBlockMinutes { get; set; } = 1;
     public bool Active { get; set; } = true;
@@ -95,7 +95,7 @@ public class Session
     /// <summary>Minutos comprados en prepago. 0 significa tiempo libre (postpago).</summary>
     public int PlannedMinutes { get; set; }
     public decimal RatePerHour { get; set; }
-    public int MinimumMinutes { get; set; } = 1;
+    public int MinimumMinutes { get; set; } = TimeRules.MinimumMinutes;
     public int BillingBlockMinutes { get; set; } = 1;
     /// <summary>Importe de tiempo ya cobrado (prepago o al cerrar).</summary>
     public decimal AmountCharged { get; set; }

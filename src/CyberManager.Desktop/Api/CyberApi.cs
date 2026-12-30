@@ -421,6 +421,11 @@ public class CyberApi : ApiClient
     public Task<ServerUpdateStatusDto> ServerUpdateStatusAsync()
         => GetAsync<ServerUpdateStatusDto>("/api/updates/install/status");
 
+    /// <summary>Envía un paquete ZIP seleccionado manualmente para actualizar el servidor.</summary>
+    public Task<ServerUpdateStatusDto> StartManualServerUpdateAsync(string fileName, byte[] data)
+        => PostFileAsync<ServerUpdateStatusDto>("/api/updates/install/manual", "file", fileName,
+            "application/zip", data);
+
     /// <summary>Comprueba que el servidor esté activo y con qué versión responde.</summary>
     public Task<ServerHealthDto> HealthAsync()
         => GetAsync<ServerHealthDto>("/api/health");

@@ -65,22 +65,6 @@ public static class StationClientEndpoints
                 Math.Clamp(proxyPort, 1024, 65535)));
         });
 
-        g.MapGet("/products", async (HttpContext http, AppDbContext db) =>
-        {
-            await RequireStationAsync(http, db);
-            var products = await db.Products.AsNoTracking().Include(p => p.Category)
-                .Where(p => p.Active).OrderBy(p => p.Name).ToListAsync();
-            return Results.Ok(products.Select(Mappers.ToDto).ToList());
-        });
-
-        g.MapGet("/categories", async (HttpContext http, AppDbContext db) =>
-        {
-            await RequireStationAsync(http, db);
-            return Results.Ok(await db.Categories.AsNoTracking().Where(c => c.Active)
-                .OrderBy(c => c.SortOrder)
-                .Select(c => new CategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.Active)).ToListAsync());
-        });
-
         g.MapGet("/wallpapers/{id:int}/file", async (int id, HttpContext http, AppDbContext db) =>
         {
             await RequireStationAsync(http, db);
@@ -95,39 +79,6 @@ public static class StationClientEndpoints
             var video = await db.PromoVideos.AsNoTracking().FirstOrDefaultAsync(v => v.Id == id)
                         ?? throw AppException.NotFound("Video promocional");
             return Results.File(video.Data, video.ContentType, enableRangeProcessing: true);
-        });
-
-        g.MapPost("/order", async (HttpContext http, StationOrderRequest request,
-            AppDbContext db, SaleService sales) =>
-        {
-            var station = await RequireStationAsync(http, db);
-            if (request.Items is null || request.Items.Count == 0)
-                throw new AppException("No hay productos en el pedido.");
-
-            var session = await db.Sessions.AsNoTracking()
-                .Where(s => s.StationId == station.Id
-                            && s.Status != SessionStatus.Closed && s.Status != SessionStatus.Cancelled)
-                .OrderByDescending(s => s.Id).FirstOrDefaultAsync()
-                ?? throw new AppException("El equipo no tiene una sesión activa.", 409);
-
-            var lines = new List<SaleItemRequest>();
-            foreach (var item in request.Items)
-            {
-                if (item.Quantity <= 0) continue;
-                var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == item.ProductId)
-                              ?? throw AppException.NotFound("Producto");
-                if (!product.Active) throw new AppException($"'{product.Name}' no está disponible.");
-
-                lines.Add(new SaleItemRequest(product.Id, product.Name, item.Quantity, product.Price, 0, product.TaxRate));
-            }
-
-            if (lines.Count == 0) throw new AppException("No hay productos válidos en el pedido.");
-
-            var sale = await sales.CreateAsync(new CreateSaleRequest(
-                lines, PaymentMethod.Pending, 0, 0, null,
-                station.Id, session.Id, "Consumo desde la estación"), userId: null);
-
-            return Results.Ok(sale);
         });
 
         return app;

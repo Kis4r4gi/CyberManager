@@ -35,7 +35,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 $root = Split-Path -Parent $PSScriptRoot
-$serverDir = Join-Path $root "Server"
+$serverDir = $root
 $exe = Join-Path $serverDir "CyberManager.Server.exe"
 if (-not (Test-Path $exe)) {
     throw "No se encontró el servidor en $exe."

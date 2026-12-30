@@ -843,19 +843,43 @@ public static class DbSeeder
         if (!await db.Rates.AnyAsync())
         {
             db.Rates.AddRange(
-                new Rate { Name = "Estándar", PricePerHour = 1.00m, MinimumMinutes = 1, BillingBlockMinutes = 1 },
-                new Rate { Name = "VIP", PricePerHour = 1.50m, MinimumMinutes = 1, BillingBlockMinutes = 1 },
-                new Rate { Name = "Consolas", PricePerHour = 2.00m, MinimumMinutes = 1, BillingBlockMinutes = 1 });
+                new Rate { Name = "Estándar", PricePerHour = 1.00m, MinimumMinutes = TimeRules.MinimumMinutes, BillingBlockMinutes = 1 },
+                new Rate { Name = "VIP", PricePerHour = 1.50m, MinimumMinutes = TimeRules.MinimumMinutes, BillingBlockMinutes = 1 },
+                new Rate { Name = "Consolas", PricePerHour = 2.00m, MinimumMinutes = TimeRules.MinimumMinutes, BillingBlockMinutes = 1 });
+        }
+        else
+        {
+            foreach (var rate in await db.Rates.Where(r => r.MinimumMinutes < TimeRules.MinimumMinutes).ToListAsync())
+                rate.MinimumMinutes = TimeRules.MinimumMinutes;
         }
 
         if (!await db.TimePackages.AnyAsync())
         {
             db.TimePackages.AddRange(
-                new TimePackage { Name = "30 minutos", Minutes = 30, Price = 0.50m },
-                new TimePackage { Name = "1 hora", Minutes = 60, Price = 1.00m },
-                new TimePackage { Name = "2 horas", Minutes = 120, Price = 1.80m, BonusMinutes = 10 },
-                new TimePackage { Name = "3 horas", Minutes = 180, Price = 2.50m, BonusMinutes = 30 },
-                new TimePackage { Name = "Noche gamer (5h)", Minutes = 300, Price = 4.00m, BonusMinutes = 60 });
+                new TimePackage { Name = "30 minutos", Minutes = TimeRules.ExtensionMinutes, Price = 0.50m });
+        }
+        else
+        {
+            // Las instalaciones existentes conservan sus paquetes históricos, pero
+            // solo queda activo el bloque único de 30 minutos para nuevas compras.
+            var valid = await db.TimePackages.FirstOrDefaultAsync(p =>
+                p.Minutes + p.BonusMinutes == TimeRules.ExtensionMinutes);
+            if (valid is null)
+            {
+                db.TimePackages.Add(new TimePackage
+                {
+                    Name = "30 minutos", Minutes = TimeRules.ExtensionMinutes, Price = 0.50m, Active = true
+                });
+            }
+            else
+            {
+                valid.Active = true;
+            }
+
+            foreach (var other in await db.TimePackages
+                         .Where(p => p.Minutes + p.BonusMinutes != TimeRules.ExtensionMinutes && p.Active)
+                         .ToListAsync())
+                other.Active = false;
         }
 
         if (!await db.Categories.AnyAsync())

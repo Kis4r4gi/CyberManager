@@ -65,18 +65,31 @@ public sealed class CustomersView : UserControl, IRefreshable
         _searchBox.TextChanged += (_, _) => Render();
         toolbar.Children.Add(_searchBox);
 
-        var actionButtons = new List<FrameworkElement>
+        var accountItems = new List<(string Text, Action Click, bool Danger)>
         {
-            Kit.Button("Editar", "GhostButton", EditCustomer),
-            Kit.Button("Recargar saldo", "SuccessButton", RechargeCustomer),
-            Kit.Button("Movimientos", "BlueButton", ShowHistory),
-            Kit.Button("Ajustar puntos", "BlueButton", AdjustPoints),
-            Kit.Button("Activar / desactivar", "GhostButton", ToggleActive)
+            ("Editar", EditCustomer, false),
+            ("Activar / desactivar", ToggleActive, false)
         };
         // El endpoint de baja de clientes exige perfil administrador.
         if (App.Session.Role == UserRole.Admin)
-            actionButtons.Add(Kit.Button("Eliminar", "DangerButton", DeleteCustomer));
-        var actions = Kit.HStack(8, actionButtons.ToArray());
+            accountItems.Add(("Eliminar", DeleteCustomer, true));
+
+        var manage = Kit.CategoryMenuButton("Gestionar", "GhostButton",
+            ("Cuenta", accountItems.ToArray()),
+            ("Saldo y puntos", new[]
+            {
+                ("Recargar saldo", (Action)RechargeCustomer, false),
+                ("Movimientos", (Action)ShowHistory, false),
+                ("Ajustar puntos", (Action)AdjustPoints, false)
+            }),
+            ("Sesión activa", new[]
+            {
+                ("Agregar productos a la sesión", (Action)AddProductsToSession, false)
+            }));
+
+        var actions = Kit.HStack(8,
+            Kit.Button("Agregar productos", "PrimaryButton", AddProductsToSession),
+            manage);
         actions.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(actions, 1);
         toolbar.Children.Add(actions);
@@ -296,6 +309,73 @@ public sealed class CustomersView : UserControl, IRefreshable
             Ui.Info("Saldo de puntos actualizado.");
         }, "No se pudieron ajustar los puntos");
     }
+
+    /// <summary>
+    /// Abre el punto de venta con el cliente y su sesión activa precargados para
+    /// que el cajero le agregue productos mientras sigue usando el equipo.
+    /// </summary>
+    private void AddProductsToSession()
+    {
+        if (Selected is not { } customer)
+        {
+            Ui.Info("Seleccione un cliente de la lista.", "Clientes");
+            return;
+        }
+
+        _ = Ui.Run(async () =>
+        {
+            var sessions = (await App.Api.ActiveSessionsAsync())
+                .Where(s => s.CustomerId == customer.Id)
+                .OrderByDescending(s => s.Id)
+                .ToList();
+
+            if (sessions.Count == 0)
+            {
+                Ui.Info($"{customer.Name} no tiene una sesión abierta en ningún equipo.\n\n" +
+                        "Inicie la sesión en el equipo antes de agregarle productos.",
+                    "Sin sesión activa");
+                return;
+            }
+
+            SessionDto session;
+            if (sessions.Count == 1)
+            {
+                session = sessions[0];
+            }
+            else
+            {
+                var picker = new SelectActiveSessionDialog(sessions, customer)
+                    { Owner = Window.GetWindow(this) };
+                if (picker.ShowDialog() != true || picker.Result is null) return;
+                session = picker.Result;
+            }
+
+            if (Application.Current.MainWindow is MainWindow main)
+                main.OpenPosForSession(session, customer);
+        }, "No se pudieron cargar las sesiones activas");
+    }
+}
+
+/// <summary>Elige la sesión activa a la que se cargarán los productos.</summary>
+public sealed class SelectActiveSessionDialog : FormDialog
+{
+    private readonly ComboBox _sessionBox;
+
+    public SessionDto? Result { get; private set; }
+
+    public SelectActiveSessionDialog(IEnumerable<SessionDto> sessions, CustomerDto customer)
+        : base($"Sesión activa · {customer.Name}",
+            "Elija el equipo donde el cliente tiene abierta la sesión.")
+    {
+        _sessionBox = AddCombo("Equipo", sessions.Select(s =>
+            new Option<SessionDto>(s, $"{s.StationName} · #{s.Id} · {s.ElapsedMinutes} min")));
+    }
+
+    protected override void OnAccept()
+    {
+        Result = (_sessionBox.SelectedItem as Option<SessionDto>)?.Value;
+        base.OnAccept();
+    }
 }
 
 public sealed class CustomerRow
@@ -344,7 +424,8 @@ public sealed class LoyaltyAdjustDialog : FormDialog
             $"Saldo actual: {customer.LoyaltyPoints:N0} puntos. Use un número negativo para descontar.")
     {
         _customerId = customer.Id;
-        _points = Add(new TextBox { Text = "0" }, "Puntos a agregar (+ o -)");
+        _points = AddStepper(new TextBox { Text = "0" }, "Puntos a agregar (+ o -)",
+            step: 10m, minimum: -1000000m);
         _reason = Add(new TextBox { Text = string.Empty }, "Motivo del ajuste");
     }
 

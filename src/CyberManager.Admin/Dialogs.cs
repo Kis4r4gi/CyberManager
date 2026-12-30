@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CyberManager.Admin.Views;
 using CyberManager.Shared;
 using CyberManager.Shared.Dtos;
 
@@ -141,6 +142,14 @@ public class FormDialog : Window
         return control;
     }
 
+    /// <summary>Añade un campo de cantidad con botones «−» y «+» y devuelve el cuadro de texto.</summary>
+    protected TextBox AddStepper(TextBox box, string? label = null, decimal step = 1m,
+        decimal minimum = 0m, decimal? maximum = null, double boxWidth = 64)
+    {
+        Add(Kit.QuantityStepper(box, step, minimum, maximum, boxWidth), label);
+        return box;
+    }
+
     protected ComboBox AddCombo<T>(string label, IEnumerable<Option<T>> items)
     {
         var list = items.ToList();
@@ -261,7 +270,9 @@ public sealed class StartSessionDialog : FormDialog
             if (option is not null) _rateBox.SelectedItem = option;
         }
 
-        _minutesBox = Add(new TextBox { Text = "60" }, "Minutos (solo prepago)");
+        _minutesBox = AddStepper(new TextBox { Text = TimeRules.MinimumMinutes.ToString() },
+            $"Minutos (solo prepago, mínimo {TimeRules.MinimumMinutes})",
+            step: 30m, minimum: TimeRules.MinimumMinutes);
 
         // Paquetes de tiempo configurados en Productos y tarifas. Al elegir uno se
         // cargan los minutos con bono y su precio se cobra por adelantado.
@@ -315,7 +326,7 @@ public sealed class StartSessionDialog : FormDialog
         }
 
         _typeBox.SelectedIndex = 0; // prepago
-        _minutesBox.Text = (package.Minutes + package.BonusMinutes).ToString();
+        _minutesBox.Text = Math.Max(TimeRules.MinimumMinutes, package.Minutes + package.BonusMinutes).ToString();
         _chargeBox.IsChecked = true;
         _packageInfo.Text = package.BonusMinutes > 0
             ? $"Incluye {package.BonusMinutes} min de bono. Se cobran $ {package.Price:N2} por adelantado."
@@ -329,14 +340,15 @@ public sealed class StartSessionDialog : FormDialog
         var customerId = ((Option<int?>)_customerBox.SelectedItem!).Value;
         var method = ((Option<PaymentMethod>)_methodBox.SelectedItem!).Value;
 
-        var minutes = type == SessionType.Prepaid ? ParseInt(_minutesBox, "Minutos", 1) : 0;
+        var minutes = type == SessionType.Prepaid
+            ? ParseInt(_minutesBox, "Minutos", TimeRules.MinimumMinutes) : 0;
         var charge = _chargeBox.IsChecked == true && type == SessionType.Prepaid;
 
         var package = type == SessionType.Prepaid ? SelectedPackage : null;
         decimal? upfront = null;
         if (package is not null)
         {
-            minutes = Math.Max(1, package.Minutes + package.BonusMinutes);
+            minutes = Math.Max(TimeRules.MinimumMinutes, package.Minutes + package.BonusMinutes);
             upfront = package.Price;
             charge = true;
         }
@@ -437,10 +449,11 @@ public sealed class StopSessionDialog : FormDialog
 
         _methodBox = AddCombo("Forma de pago", methods);
 
-        _chargeBox = AddCheck("Cobrar el tiempo al cerrar", session.Type != SessionType.Prepaid || session.Overtime);
+        _chargeBox = AddCheck("Cobrar el tiempo al cerrar", session.Type != SessionType.Prepaid);
+        _chargeBox.IsEnabled = session.Type != SessionType.Prepaid;
 
-        if (session.Type == SessionType.Prepaid && !session.Overtime)
-            AddNote("El tiempo prepago ya fue cobrado al iniciar. Solo se cobrarán los consumos pendientes.");
+        if (session.Type == SessionType.Prepaid)
+            AddNote("El tiempo prepago ya fue cobrado al iniciar. No se cobra al finalizar; solo se cobrarán los consumos pendientes.");
 
         if (!cashOpen)
         {
@@ -533,7 +546,6 @@ public sealed class StopSessionDialog : FormDialog
 public sealed class ExtendSessionDialog : FormDialog
 {
     private readonly SessionDto _session;
-    private readonly TextBox _minutesBox;
     private readonly CheckBox _chargeBox;
     private readonly ComboBox _methodBox;
 
@@ -544,7 +556,12 @@ public sealed class ExtendSessionDialog : FormDialog
     {
         _session = session;
 
-        _minutesBox = Add(new TextBox { Text = "30" }, "Minutos adicionales");
+        Add(new TextBox
+        {
+            Text = TimeRules.ExtensionMinutes.ToString(),
+            IsReadOnly = true
+        }, $"Minutos adicionales (bloque único de {TimeRules.ExtensionMinutes} min)");
+        AddNote("Cada vez que el cliente adquiera más tiempo se agregará exactamente esta misma cantidad.");
         _chargeBox = AddCheck("Cobrar la extensión ahora (requiere caja abierta)", true);
         _methodBox = AddCombo("Forma de pago", new[]
         {
@@ -556,15 +573,16 @@ public sealed class ExtendSessionDialog : FormDialog
             new Option<PaymentMethod>(PaymentMethod.Biopago, "Biopago")
         });
 
-        AddNote($"Valor estimado: $ {session.RatePerHour * 30 / 60m:N2} por 30 minutos a $ {session.RatePerHour:N2}/h.");
+        AddNote($"Valor estimado: $ {session.RatePerHour * TimeRules.ExtensionMinutes / 60m:N2} " +
+                $"por {TimeRules.ExtensionMinutes} minutos a $ {session.RatePerHour:N2}/h.");
     }
 
     protected override void OnAccept()
     {
-        var minutes = ParseInt(_minutesBox, "Minutos adicionales", 1);
         var method = ((Option<PaymentMethod>)_methodBox.SelectedItem!).Value;
 
-        Result = new ExtendSessionRequest(_session.Id, minutes, _chargeBox.IsChecked == true, method);
+        Result = new ExtendSessionRequest(_session.Id, TimeRules.ExtensionMinutes,
+            _chargeBox.IsChecked == true, method);
         base.OnAccept();
     }
 }

@@ -126,7 +126,16 @@
                         </StackPanel>
                         <StackPanel Grid.Row="0" Grid.Column="1" Margin="10,0,0,12">
                             <TextBlock Text="Escala de la barra (%)" Style="{StaticResource Label}" />
-                            <TextBox x:Name="SessionBarScaleBox" MaxLength="3" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="−" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                        Padding="0" Click="Step_Click" Tag="SessionBarScaleBox|-5|70|160"
+                                        ToolTip="Disminuye la cantidad." />
+                                <TextBox x:Name="SessionBarScaleBox" Width="64" MaxLength="3"
+                                         TextAlignment="Center" VerticalContentAlignment="Center" Margin="4,0" />
+                                <Button Content="+" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                        Padding="0" Click="Step_Click" Tag="SessionBarScaleBox|5|70|160"
+                                        ToolTip="Aumenta la cantidad." />
+                            </StackPanel>
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,0,12">
@@ -150,11 +159,29 @@
 
                         <StackPanel Grid.Column="0" Margin="0,0,10,12">
                             <TextBlock Text="Minutos de aviso antes de terminar" Style="{StaticResource Label}" />
-                            <TextBox x:Name="WarningMinutesBox" MaxLength="3" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="−" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                        Padding="0" Click="Step_Click" Tag="WarningMinutesBox|-1|0|120"
+                                        ToolTip="Disminuye la cantidad." />
+                                <TextBox x:Name="WarningMinutesBox" Width="64" MaxLength="3"
+                                         TextAlignment="Center" VerticalContentAlignment="Center" Margin="4,0" />
+                                <Button Content="+" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                        Padding="0" Click="Step_Click" Tag="WarningMinutesBox|1|0|120"
+                                        ToolTip="Aumenta la cantidad." />
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Margin="10,0,0,12">
                             <TextBlock Text="Minutos de gracia al terminar" Style="{StaticResource Label}" />
-                            <TextBox x:Name="GraceMinutesBox" MaxLength="3" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="−" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                        Padding="0" Click="Step_Click" Tag="GraceMinutesBox|-1|0|120"
+                                        ToolTip="Disminuye la cantidad." />
+                                <TextBox x:Name="GraceMinutesBox" Width="64" MaxLength="3"
+                                         TextAlignment="Center" VerticalContentAlignment="Center" Margin="4,0" />
+                                <Button Content="+" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                        Padding="0" Click="Step_Click" Tag="GraceMinutesBox|1|0|120"
+                                        ToolTip="Aumenta la cantidad." />
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
 

@@ -7,7 +7,4 @@ public record StationClientStateDto(
     PromoVideoPlaylistDto? Promos = null, string? SessionBarDescription = null,
     int SessionBarScale = 100);
 
-public record StationOrderItem(int ProductId, decimal Quantity);
-public record StationOrderRequest(List<StationOrderItem> Items);
-
 public record StationConfigDto(int StationId, string Name, string ServerUrl, string Token);

@@ -24,7 +24,6 @@ public partial class SessionBarWindow : Window
     private string? _warningText;
     private bool _collapsed;
 
-    public event Action? OrderRequested;
     /// <summary>El cliente prepago quiere comprar más minutos.</summary>
     public event Action? RechargeRequested;
     /// <summary>El cliente prepago quiere cerrar su sesión en este equipo.</summary>
@@ -159,7 +158,7 @@ public partial class SessionBarWindow : Window
     public void ShowWarning(SessionWarningEvent warning)
     {
         _warningText = warning.Overtime
-            ? L.IsEnglish ? "Time is up! Please go to the cashier." : "¡Tiempo agotado! Pase por caja."
+            ? L.IsEnglish ? "Time is up! Session finished." : "¡Tiempo agotado! Sesión finalizada."
             : L.IsEnglish
                 ? $"{Math.Max(warning.RemainingMinutes, 0)} min remaining."
                 : $"Quedan {Math.Max(warning.RemainingMinutes, 0)} min.";
@@ -264,8 +263,6 @@ public partial class SessionBarWindow : Window
         Left = Math.Max(area.Left, area.Left + (area.Width - ActualWidth) / 2);
         Top = area.Top + 8;
     }
-
-    private void Order_Click(object sender, RoutedEventArgs e) => OrderRequested?.Invoke();
 
     private void Recharge_Click(object sender, RoutedEventArgs e) => RechargeRequested?.Invoke();
 

@@ -147,7 +147,7 @@ public sealed class WallpapersView : UserControl, IRefreshable
                 Child = _preview
             },
             Kit.Field("Nombre", _nameBox),
-            Kit.Field("Orden", _orderBox),
+            Kit.Field("Orden", Kit.QuantityStepper(_orderBox, boxWidth: 54)),
             _activeCheck,
             _detailActions,
             _detailEmpty);

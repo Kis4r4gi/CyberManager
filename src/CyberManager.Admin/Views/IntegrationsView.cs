@@ -811,8 +811,8 @@ public sealed class GeneratePinCardsDialog : FormDialog
             .Select(p => new Option<int?>(p.Id, p.Name)));
         _product = AddCombo("Producto que controla el stock (opcional)", options);
 
-        _count = Add(new TextBox { Text = "10" }, "Cantidad");
-        _minutes = Add(new TextBox { Text = "60" }, "Minutos por tarjeta");
+        _count = AddStepper(new TextBox { Text = "10" }, "Cantidad", minimum: 1m);
+        _minutes = AddStepper(new TextBox { Text = "60" }, "Minutos por tarjeta", step: 5m);
         _credit = Add(new TextBox { Text = "0" }, "Crédito USD por tarjeta");
         _prefix = Add(new TextBox { Text = "PIN" }, "Prefijo de la etiqueta");
     }
@@ -847,10 +847,11 @@ public sealed class HotspotProfileDialog : FormDialog
         _name = Add(new TextBox { Text = profile?.Name ?? string.Empty }, "Nombre del perfil");
         _description = Add(new TextBox { Text = profile?.Description ?? string.Empty },
             "Descripción (opcional)");
-        _minutes = Add(new TextBox { Text = (profile?.Minutes ?? 60).ToString(CultureInfo.InvariantCulture) },
-            "Minutos de conexión");
-        _speed = Add(new TextBox { Text = profile?.SpeedLimitKbps?.ToString() ?? string.Empty },
-            "Límite de velocidad Kbps (vacío = sin límite)");
+        _minutes = AddStepper(
+            new TextBox { Text = (profile?.Minutes ?? 60).ToString(CultureInfo.InvariantCulture) },
+            "Minutos de conexión", step: 5m, minimum: 1m);
+        _speed = AddStepper(new TextBox { Text = profile?.SpeedLimitKbps?.ToString() ?? string.Empty },
+            "Límite de velocidad Kbps (vacío = sin límite)", minimum: 1m);
 
         var zoneOptions = new List<Option<int?>> { new(null, "Todas las zonas") };
         zoneOptions.AddRange(zones.OrderBy(z => z.Name)
@@ -904,8 +905,8 @@ public sealed class GenerateVouchersDialog : FormDialog
             .Select(p => new Option<int?>(p.Id, p.Name)));
         _product = AddCombo("Producto que controla el stock (opcional)", productOptions);
 
-        _count = Add(new TextBox { Text = "10" }, "Cantidad");
-        _days = Add(new TextBox { Text = "7" }, "Vigencia en días (0 = sin vencimiento)");
+        _count = AddStepper(new TextBox { Text = "10" }, "Cantidad", minimum: 1m);
+        _days = AddStepper(new TextBox { Text = "7" }, "Vigencia en días (0 = sin vencimiento)");
         _prefix = Add(new TextBox { Text = "WIFI" }, "Prefijo de la etiqueta");
     }
 
@@ -946,10 +947,10 @@ public sealed class HotspotFreeTrialDialog : FormDialog
             $"Zona: {zone.Name}. Cada equipo puede usarla una sola vez en esta zona.")
     {
         _enabled = AddCheck("Permitir prueba gratuita por dispositivo", zone.FreeTrialEnabled);
-        _minutes = Add(new TextBox
+        _minutes = AddStepper(new TextBox
         {
             Text = zone.FreeTrialMinutes.ToString(CultureInfo.InvariantCulture)
-        }, "Minutos de conexión gratis (10 a 30)");
+        }, "Minutos de conexión gratis (10 a 30)", step: 5m, minimum: 10m, maximum: 30m);
         AddNote("El portal ofrece «Iniciar prueba gratuita» cuando la zona la tiene habilitada. " +
                 "El control se hace por MAC, luego por IP y, como respaldo, por el navegador.");
     }
@@ -1040,8 +1041,8 @@ public sealed class HotspotZoneDialog : FormDialog
 
         _controllerHost = Add(new TextBox { Text = zone?.ControllerHost ?? string.Empty },
             "Dirección del controlador (IP o nombre)");
-        _controllerPort = Add(new TextBox { Text = zone?.ControllerPort?.ToString() ?? string.Empty },
-            "Puerto (vacío = 80 / 443)");
+        _controllerPort = AddStepper(new TextBox { Text = zone?.ControllerPort?.ToString() ?? string.Empty },
+            "Puerto (vacío = 80 / 443)", minimum: 1m, maximum: 65535m);
         _controllerUser = Add(new TextBox { Text = zone?.ControllerUsername ?? string.Empty },
             "Usuario del controlador");
         _controllerSecret = Add(new PasswordBox(), "Contraseña del controlador");
@@ -1081,36 +1082,36 @@ public sealed class HotspotZoneDialog : FormDialog
         _allowVouchers = AddCheck("Permitir acceso con voucher", zone?.AllowVouchers ?? true);
         _allowCustomerLogin = AddCheck("Permitir acceso con cuenta de cliente",
             zone?.AllowCustomerLogin ?? false);
-        _customerMinutes = Add(new TextBox
+        _customerMinutes = AddStepper(new TextBox
         {
             Text = (zone?.CustomerSessionMinutes ?? 60).ToString(CultureInfo.InvariantCulture)
-        }, "Minutos por sesión de cliente registrado");
+        }, "Minutos por sesión de cliente registrado", step: 5m, minimum: 1m);
         _freeTrial = AddCheck("Permitir prueba gratuita por dispositivo",
             zone?.FreeTrialEnabled ?? false);
-        _freeTrialMinutes = Add(new TextBox
+        _freeTrialMinutes = AddStepper(new TextBox
         {
             Text = (zone?.FreeTrialMinutes ?? 15).ToString(CultureInfo.InvariantCulture)
-        }, "Minutos de la prueba gratuita (10 a 30)");
+        }, "Minutos de la prueba gratuita (10 a 30)", step: 5m, minimum: 10m, maximum: 30m);
         _allowPurchases = AddCheck("Permitir compras desde el portal", zone?.AllowPurchases ?? false);
         _showDataUsage = AddCheck("Mostrar consumo de datos al cliente", zone?.ShowDataUsage ?? true);
 
         Section("Sesiones y seguridad");
-        _simultaneous = Add(new TextBox
+        _simultaneous = AddStepper(new TextBox
         {
             Text = (zone?.SimultaneousSessions ?? 0).ToString(CultureInfo.InvariantCulture)
         }, "Máximo de sesiones simultáneas (0 = sin límite)");
-        _maxDevices = Add(new TextBox
+        _maxDevices = AddStepper(new TextBox
         {
             Text = (zone?.MaxDevices ?? 0).ToString(CultureInfo.InvariantCulture)
         }, "Máximo de equipos por cliente (0 = sin límite)");
-        _autoRestart = Add(new TextBox
+        _autoRestart = AddStepper(new TextBox
         {
             Text = (zone?.AutoRestartHours ?? 0).ToString(CultureInfo.InvariantCulture)
         }, "Reinicio preventivo cada N horas (0 = desactivado)");
-        _logRetention = Add(new TextBox
+        _logRetention = AddStepper(new TextBox
         {
             Text = (zone?.LogRetentionDays ?? 30).ToString(CultureInfo.InvariantCulture)
-        }, "Retención del historial en días");
+        }, "Retención del historial en días", minimum: 1m);
         _allowedPorts = Add(new TextBox { Text = zone?.AllowedPorts ?? string.Empty },
             "Puertos permitidos antes de entrar (coma)");
         _walledGarden = Add(new TextBox { Text = zone?.WalledGarden ?? string.Empty },

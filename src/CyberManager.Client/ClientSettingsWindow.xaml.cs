@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using CyberManager.Desktop.Api;
@@ -263,6 +264,20 @@ public partial class ClientSettingsWindow : Window
             _busy = false;
             SetBusy(false);
         }
+    }
+
+    private void Step_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+        var parts = (button.Tag as string)?.Split('|');
+        if (parts is not { Length: 4 } ||
+            FindName(parts[0]) is not TextBox target ||
+            !int.TryParse(parts[1], out var delta) ||
+            !int.TryParse(parts[2], out var min) ||
+            !int.TryParse(parts[3], out var max)) return;
+
+        var current = int.TryParse(target.Text.Trim(), out var value) ? value : min;
+        target.Text = Math.Clamp(current + delta, min, max).ToString(CultureInfo.InvariantCulture);
     }
 
     private void SetBusy(bool busy)

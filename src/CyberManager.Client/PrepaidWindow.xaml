@@ -183,7 +183,7 @@
                         </Border>
 
                         <TextBlock Text="Paquetes de tiempo" Style="{StaticResource H2}" Margin="0,0,0,2" />
-                        <TextBlock Text="Los paquetes se pagan con el saldo de su cuenta. Si ya está jugando en este equipo, los minutos se suman a su sesión."
+                        <TextBlock Text="Cada compra agrega 30 minutos con el saldo de su cuenta. Si ya está jugando en este equipo, los 30 minutos se suman a su sesión."
                                    Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                         <TextBlock x:Name="PackagesEmptyText" Text="No hay paquetes de tiempo disponibles."
@@ -227,11 +227,18 @@
                         <StackPanel x:Name="StartPanel" Margin="0,12,0,0">
                             <TextBlock Text="Iniciar sesión en este equipo" Style="{StaticResource H2}"
                                        Margin="0,0,0,2" />
-                            <TextBlock Text="Indique cuántos minutos desea usar. Puede finalizar antes y los minutos no usados vuelven a su cuenta."
+                            <TextBlock Text="Mínimo 30 minutos, en bloques de 30. Puede finalizar antes y los minutos no usados vuelven a su cuenta."
                                        Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                             <StackPanel Orientation="Horizontal">
-                                <TextBox x:Name="MinutesBox" Width="110" MaxLength="5" VerticalContentAlignment="Center" />
+                                <Button Content="−" Style="{StaticResource IconButton}" Width="28" Height="28"
+                                        Padding="0" Click="MinutesMinus_Click"
+                                        ToolTip="Disminuye en 30 minutos." />
+                                <TextBox x:Name="MinutesBox" Width="80" MaxLength="5" TextAlignment="Center"
+                                         VerticalContentAlignment="Center" Margin="4,0" />
+                                <Button Content="+" Style="{StaticResource IconButton}" Width="28" Height="28"
+                                        Padding="0" Click="MinutesPlus_Click"
+                                        ToolTip="Aumenta en 30 minutos." />
                                 <TextBlock Text="minutos" Style="{StaticResource Muted}" VerticalAlignment="Center"
                                            Margin="8,0,16,0" />
                                 <Button x:Name="StartButton" Content="Entrar al equipo" Style="{StaticResource SuccessButton}"

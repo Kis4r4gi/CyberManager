@@ -172,8 +172,6 @@ public static class L
             ["Ver pantalla"] = "View screen",
             ["Ver todo el kardex"] = "View full kardex",
             ["Ver kardex del producto seleccionado"] = "View selected product kardex",
-            ["Pedir productos"] = "Order products",
-            ["Enviar pedido a la estación"] = "Send order to station",
             ["Aplicar y guardar ahora"] = "Apply and save now",
             ["Nueva categoría"] = "New category",
             ["Nueva reserva"] = "New reservation",

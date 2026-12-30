@@ -409,7 +409,7 @@ public sealed class PurchaseDialog : FormDialog
         var addRow = new Grid();
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-        addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+        addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(122) });
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
@@ -424,8 +424,9 @@ public sealed class PurchaseDialog : FormDialog
         addRow.Children.Add(_productBox);
 
         _quantityBox = new TextBox { Text = "1" };
-        Grid.SetColumn(_quantityBox, 2);
-        addRow.Children.Add(_quantityBox);
+        var quantityStepper = Kit.QuantityStepper(_quantityBox);
+        Grid.SetColumn(quantityStepper, 2);
+        addRow.Children.Add(quantityStepper);
 
         _costBox = new TextBox { Text = "0,00" };
         Grid.SetColumn(_costBox, 4);

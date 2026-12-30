@@ -40,71 +40,49 @@ public sealed class StationActionsDialog : FormDialog
         AddSeparator();
         Body.Children.Add(new TextBlock
         {
-            Text = "ACCIONES",
+            Text = "ACCIONES RÁPIDAS",
             Style = Style("Label"),
-            Margin = new Thickness(0, 2, 0, 8)
+            Margin = new Thickness(0, 2, 0, 6)
         });
 
-        var actions = new UniformGrid { Columns = 2, Margin = new Thickness(0) };
+        void Choose(string action)
+        {
+            Action = action;
+            DialogResult = true;
+            Close();
+        }
 
-        void Add(string label, string style, string action)
+        var quick = new UniformGrid { Columns = 2, Margin = new Thickness(0) };
+        foreach (var item in StationActionCatalog.Visible(station))
         {
             var button = new Button
             {
-                Content = label,
-                Style = Style(style),
+                Content = item.Text,
+                Style = Style(item.Style),
                 Margin = new Thickness(4),
                 Padding = new Thickness(12, 9, 12, 9)
             };
-            button.Click += (_, _) =>
+            button.Click += (_, _) => Choose(item.Action);
+            quick.Children.Add(Kit.WithTip(button, item.Tip));
+        }
+
+        if (quick.Children.Count > 0)
+            Body.Children.Add(quick);
+
+        var groups = StationActionCatalog.MenuGroups(station, systemActions, Choose);
+        if (groups.Length > 0)
+        {
+            Body.Children.Add(new TextBlock
             {
-                Action = action;
-                DialogResult = true;
-                Close();
-            };
-            actions.Children.Add(Kit.WithTip(button, label));
+                Text = "MÁS ACCIONES",
+                Style = Style("Label"),
+                Margin = new Thickness(0, 10, 0, 6)
+            });
+
+            var more = Kit.CategoryMenuButton("Gestionar", "GhostButton", groups);
+            more.HorizontalAlignment = HorizontalAlignment.Stretch;
+            more.Margin = new Thickness(0, 0, 0, 4);
+            Body.Children.Add(more);
         }
-
-        if (station.SessionId is null)
-        {
-            if (station.Status != StationStatus.Maintenance)
-                Add("Iniciar sesión", "PrimaryButton", "start");
-        }
-        else
-        {
-            Add("Cobrar y cerrar", "SuccessButton", "stop");
-            Add("Extender tiempo", "BlueButton", "extend");
-            Add(station.Status == StationStatus.Paused ? "Reanudar tiempo" : "Pausar tiempo",
-                "WarningButton", "pause");
-            Add("Transferir a otro PC", "GhostButton", "transfer");
-        }
-
-        if (systemActions)
-        {
-            Add("Ver pantalla remota", "BlueButton", "screen");
-            Add("Actualizar cliente", "BlueButton", "updateclient");
-            if (station.Status == StationStatus.Offline)
-                Add("Encender equipo (WoL)", "SuccessButton", "wake");
-            Add(station.Status == StationStatus.Maintenance ? "Quitar mantenimiento" : "Poner en mantenimiento",
-                "GhostButton", "maintenance");
-            Add("Bloquear equipo", "GhostButton", "lock");
-            Add("Enviar mensaje", "GhostButton", "message");
-
-            // ---------- Control remoto del equipo ----------
-            Add("Control de volumen", "GhostButton", "volume");
-            Add("Silenciar", "GhostButton", "mute");
-            Add("Activar sonido", "GhostButton", "unmute");
-            Add("Apagar monitor", "GhostButton", "monitoroff");
-            Add("Encender monitor", "GhostButton", "monitoron");
-            Add("Bloquear teclado y mouse", "WarningButton", "lockinput");
-            Add("Desbloquear entrada", "GhostButton", "unlockinput");
-            Add("Cerrar programa", "WarningButton", "killprocess");
-
-            Add("Apagar equipo", "DangerButton", "shutdown");
-            Add("Reiniciar equipo", "DangerButton", "restart");
-            Add("Cerrar sesión Windows", "DangerButton", "logoff");
-        }
-
-        Body.Children.Add(actions);
     }
 }

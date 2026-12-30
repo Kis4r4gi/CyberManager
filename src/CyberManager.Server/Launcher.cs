@@ -159,6 +159,9 @@ public static class Launcher
         var directory = AppContext.BaseDirectory;
         var candidates = new[]
         {
+            // Instalación unificada: Admin en C:\CyberManager\Servidor\Admin
+            Path.GetFullPath(Path.Combine(directory, "Admin", "CyberManager.Admin.exe")),
+            // Layout anterior: Admin junto a la carpeta Server
             Path.GetFullPath(Path.Combine(directory, "..", "Admin", "CyberManager.Admin.exe")),
             Path.GetFullPath(Path.Combine(directory, "..", "..", "..", "..",
                 "CyberManager.Admin", "bin", "Debug", "net8.0-windows", "CyberManager.Admin.exe")),

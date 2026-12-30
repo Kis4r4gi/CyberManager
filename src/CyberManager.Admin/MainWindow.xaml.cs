@@ -90,15 +90,8 @@ public partial class MainWindow : Window
         CatalogLabel.Visibility = Visibility.Collapsed;
         SystemLabel.Visibility = Visibility.Collapsed;
 
-        // El registro de terminales es información administrativa. Las notas
-        // compartidas siguen visibles para todos los usuarios.
-        LogSection.Visibility = Visibility.Collapsed;
-        LogSectionSplitter.Visibility = Visibility.Collapsed;
-        LogRow.Height = new GridLength(0);
-        LogRow.MinHeight = 0;
-        LogSplitRow.Height = new GridLength(0);
-        NotesRow.Height = new GridLength(1, GridUnitType.Star);
-        NotesRow.MinHeight = 0;
+        // El REGISTRO permanece visible para todos: los pagos móviles capturados
+        // se reportan ahí en tiempo real sin limitar el cobro de la factura.
     }
 
     /// <summary>Muestra el nombre y la versión del software en la barra de título de Windows.</summary>
@@ -188,6 +181,7 @@ public partial class MainWindow : Window
         await RefreshHeaderAsync();
         await RefreshLogoAsync();
         await RefreshNotesAsync();
+        await LoadRecentPagoMovilLogAsync();
         Navigate("dashboard");
         _headerTimer.Start();
 
@@ -301,6 +295,39 @@ public partial class MainWindow : Window
     {
         if (_views.TryGetValue(_current, out var view) && view is IRefreshable refreshable)
             _ = Ui.Run(refreshable.RefreshAsync, "No se pudieron actualizar los datos");
+    }
+
+    /// <summary>
+    /// Abre el punto de venta, opcionalmente vinculado a una sesión activa y a su
+    /// cliente. Sin sesión ni cliente permite vender a cualquier momento eligiendo
+    /// un cliente registrado o «Cliente ocasional». Con <paramref name="returnToStation"/>
+    /// vuelve automáticamente al tablero de equipos al registrar la venta.
+    /// </summary>
+    public void OpenPosForSession(CyberManager.Shared.Dtos.SessionDto? session = null,
+        CyberManager.Shared.Dtos.CustomerDto? customer = null,
+        bool returnToStation = false)
+    {
+        var pos = new PosView(session, customer, returnToStation);
+        if (returnToStation)
+        {
+            Action? onSaleCompleted = null;
+            onSaleCompleted = () =>
+            {
+                pos.SaleCompleted -= onSaleCompleted;
+                Navigate("dashboard");
+            };
+            pos.SaleCompleted += onSaleCompleted;
+        }
+
+        _views["pos"] = pos;
+        _current = "pos";
+        ContentHost.Content = pos;
+
+        foreach (var button in NavPanel.Children.OfType<Button>())
+            button.Tag = string.Equals(button.CommandParameter as string, "pos", StringComparison.Ordinal)
+                ? "active" : null;
+
+        _ = Ui.Run(pos.RefreshAsync, "No se pudieron cargar los datos del punto de venta");
     }
 
     private void Nav_Click(object sender, RoutedEventArgs e)
@@ -585,6 +612,29 @@ public partial class MainWindow : Window
     }
 
     // ===================== Registro de terminales =====================
+
+    /// <summary>
+    /// Muestra en el REGISTRO las capturas de Pago Móvil ya recibidas al abrir la
+    /// consola. Las capturas posteriores llegan en vivo por «PagoMovilChanged».
+    /// </summary>
+    private async Task LoadRecentPagoMovilLogAsync()
+    {
+        try
+        {
+            var payments = await App.Api.PagoMovilPaymentsAsync(take: 8);
+            foreach (var p in payments.OrderBy(p => p.ReceivedUtc))
+            {
+                var detail = $"ref {p.Reference} · Bs {p.AmountVes:N2}" +
+                             (string.IsNullOrWhiteSpace(p.PayerBank) ? string.Empty : $" · {p.PayerBank}") +
+                             (p.ChargeNumber is null ? " (sin cobro asociado)" : $" · {p.ChargeNumber}");
+                AddLog("Pago Móvil", detail, "#22C55E");
+            }
+        }
+        catch
+        {
+            // El registro en vivo no debe impedir la apertura de la consola.
+        }
+    }
 
     private void OnRealtimeEvent(RealtimeEvent e) => Dispatcher.BeginInvoke(() =>
     {

@@ -151,7 +151,8 @@ public partial class PrepaidWindow : Window
         var rate = _info?.ExchangeRate ?? 0m;
         AccountBalanceBsText.Text = $"{CurrencySymbol} {_account.Balance * rate:N2}";
 
-        MinutesBox.Text = Math.Max(_account.PrepaidMinutes, 0).ToString();
+        // El bloque mínimo y único de adquisición es de 30 minutos.
+        MinutesBox.Text = TimeRules.MinimumMinutes.ToString();
 
         if (_activeSessionId is not null)
         {
@@ -166,9 +167,11 @@ public partial class PrepaidWindow : Window
             SessionNoteBorder.Visibility = Visibility.Collapsed;
             StartPanel.Visibility = Visibility.Visible;
 
-            if (_account.PrepaidMinutes <= 0)
+            if (_account.PrepaidMinutes < TimeRules.MinimumMinutes)
             {
-                StartHintText.Text = L.T("Compre un paquete de tiempo para poder entrar al equipo.");
+                StartHintText.Text = L.IsEnglish
+                    ? $"Buy a {TimeRules.MinimumMinutes}-minute time package to start a session."
+                    : $"Compre un paquete de {TimeRules.MinimumMinutes} minutos para poder entrar al equipo.";
                 StartHintText.Visibility = Visibility.Visible;
                 StartButton.IsEnabled = false;
             }
@@ -377,13 +380,30 @@ public partial class PrepaidWindow : Window
         }, message => SetStatus(message, true));
     }
 
+    private void StepMinutes(int delta)
+    {
+        var maxBlocks = Math.Max(_account?.PrepaidMinutes ?? 0, 0) / TimeRules.ExtensionMinutes;
+        var max = Math.Max(1, maxBlocks) * TimeRules.ExtensionMinutes;
+        var current = int.TryParse(MinutesBox.Text.Trim(), out var value) ? value : TimeRules.MinimumMinutes;
+        var next = Math.Clamp(current + delta * TimeRules.ExtensionMinutes,
+            TimeRules.MinimumMinutes, Math.Max(TimeRules.MinimumMinutes, max));
+        MinutesBox.Text = next.ToString();
+    }
+
+    private void MinutesMinus_Click(object sender, RoutedEventArgs e) => StepMinutes(-1);
+
+    private void MinutesPlus_Click(object sender, RoutedEventArgs e) => StepMinutes(1);
+
     private async void Start_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _account is null || _password is null) return;
 
-        if (!int.TryParse(MinutesBox.Text.Trim(), out var minutes) || minutes <= 0)
+        if (!int.TryParse(MinutesBox.Text.Trim(), out var minutes)
+            || minutes < TimeRules.MinimumMinutes)
         {
-            ShowStartHint(L.T("Indique cuántos minutos desea usar."));
+            ShowStartHint(L.IsEnglish
+                ? $"Minimum session time is {TimeRules.MinimumMinutes} minutes."
+                : $"El tiempo mínimo de sesión es de {TimeRules.MinimumMinutes} minutos.");
             return;
         }
 

@@ -257,7 +257,7 @@
                         <DockPanel Grid.Row="0" Margin="14,14,12,8" LastChildFill="False">
                             <StackPanel DockPanel.Dock="Left">
                                 <TextBlock Text="REGISTRO" Style="{StaticResource Label}" Margin="0" />
-                                <TextBlock Text="Actividad de los terminales" Style="{StaticResource Muted}" FontSize="11" />
+                                <TextBlock Text="Actividad y pagos móviles" Style="{StaticResource Muted}" FontSize="11" />
                             </StackPanel>
                             <Button DockPanel.Dock="Right" Content="Abrir" Style="{StaticResource GhostButton}"
                                     FontSize="11" Padding="10,4" VerticalAlignment="Top"
